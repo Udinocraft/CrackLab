@@ -622,8 +622,8 @@ Além deste README, o projeto conta com relatórios técnicos em Português Bras
 
 | Documento | Idioma |
 |---|---|
-| [`CrackLab_Relatorio_PT-BR_v2.pdf`](Documentation/CrackLab_Relatorio_PT-BR_v2.pdf) | 🇧🇷 Português Brasileiro |
-| [`CrackLab_Report_EN-UK_v2.pdf`](Documentation/CrackLab_Report_EN-UK_v2.pdf) | 🇬🇧 Inglês Britânico |
+| [`CrackLab_Relatorio_PT-BR_v2_1.pdf`](Documentation/CrackLab_Relatorio_V2_1_PT-BR.pdf) | 🇧🇷 Português Brasileiro |
+| [`CrackLab_Report_EN-UK_v2_1.pdf`](Documentation/CrackLab_Relatorio_V2_1_EN-UK.pdf) | 🇬🇧 Inglês Britânico |
 
 Os relatórios apresentam informações adicionais sobre o desenvolvimento, a arquitetura, as funcionalidades implementadas e os aspectos técnicos do projeto.
 
@@ -1243,8 +1243,8 @@ In addition to this README, the project includes technical reports in Brazilian 
 
 | Document | Language |
 |---|---|
-| [`CrackLab_Relatorio_PT-BR_v2_1.pdf`](Documentation/CrackLab_Relatorio_PT-BR_v2_1.pdf) | 🇧🇷 Brazilian Portuguese |
-| [`CrackLab_Report_EN-UK_v2_1.pdf`](Documentation/CrackLab_Report_EN-UK_v2_1.pdf) | 🇬🇧 British English |
+| [`CrackLab_Relatorio_PT-BR_v2_1.pdf`](Documentation/CrackLab_Relatorio_V2_1_PT-BR.pdf) | 🇧🇷 Brazilian Portuguese |
+| [`CrackLab_Report_EN-UK_v2_1.pdf`](Documentation/CrackLab_Relatorio_V2_1_PT-BR.pdf) | 🇬🇧 British English |
 
 The reports provide additional information about development, architecture, implemented features and the project's technical aspects.
 
