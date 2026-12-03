@@ -371,12 +371,13 @@ CrackLab/
 │   ├── Idioma.h
 │   ├── Placar.c
 │   ├── Placar.h
+|   ├── Cores.c
 │   ├── Cores.h
 │   └── CMakeLists.txt
 │
 ├── Documentation/
-│   ├── CrackLab_Relatorio_PT-BR_v2.pdf
-│   └── CrackLab_Report_EN-UK_v2.pdf
+│   ├── CrackLab_Relatorio_PT-BR_v2_1.pdf
+│   └── CrackLab_Report_EN-UK_v2_1.pdf
 │
 └── README.md
 ```
@@ -991,6 +992,7 @@ CrackLab/
 │   ├── Idioma.h
 │   ├── Placar.c
 │   ├── Placar.h
+|   ├── Cores.c
 │   ├── Cores.h
 │   └── CMakeLists.txt
 │
@@ -1241,8 +1243,8 @@ In addition to this README, the project includes technical reports in Brazilian 
 
 | Document | Language |
 |---|---|
-| [`CrackLab_Relatorio_PT-BR_v2.pdf`](Documentation/CrackLab_Relatorio_PT-BR_v2.pdf) | 🇧🇷 Brazilian Portuguese |
-| [`CrackLab_Report_EN-UK_v2.pdf`](Documentation/CrackLab_Report_EN-UK_v2.pdf) | 🇬🇧 British English |
+| [`CrackLab_Relatorio_PT-BR_v2_1.pdf`](Documentation/CrackLab_Relatorio_PT-BR_v2_1.pdf) | 🇧🇷 Brazilian Portuguese |
+| [`CrackLab_Report_EN-UK_v2_1.pdf`](Documentation/CrackLab_Report_EN-UK_v2_1.pdf) | 🇬🇧 British English |
 
 The reports provide additional information about development, architecture, implemented features and the project's technical aspects.
 
