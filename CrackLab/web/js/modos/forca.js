@@ -72,7 +72,7 @@ function comparacao(sim) {
     item(t('fb.sim.argon'), sim.segArgon),
     item(t('fb.sim.argonProd'), sim.segArgonProd),
     item(t('fb.sim.sha'), sim.segSha),
-    el('p', { class: 'comp-janela' }, t('fb.sim.janela', { t: fmtTempo(sim.janela) })));
+    el('p', { class: 'comp-janela' }, t('fb.sim.janela', { t: fmtTempo(sim.janela, false) })));
 }
 
 // Animacao do "ataque": a barra enche ate a fracao percorrida do espaco.
@@ -171,8 +171,7 @@ async function vitima(ctx) {
       el('p', { class: 'texto-2' }, t('fb.v.usuarioLinha', { u: nome })),
       el('div', { class: 'campo' },
         el('label', { for: 'fb-senha' }, t('fb.v.senha')),
-        senha),
-      el('div', { class: 'acoes', style: { marginTop: '0' } }, mostrar),
+        el('div', { class: 'campo-com-botao' }, senha, mostrar)),
       blocoForca,
       el('div', { class: 'acoes' }, enviarBtn)));
     relogio.iniciar();
@@ -338,7 +337,7 @@ async function invasor(ctx) {
       const taxa = estado.argon2.taxaLocal * estado.argon2.multInvasor;
       const seg = Math.pow(10, Math.min(300, log10Espaco - Math.log10(taxa)));
       estimativa.textContent = t('fb.i.estimativa', {
-        n: fmtPotencia(log10Espaco), t: fmtTempo(seg), j: fmtTempo(estado.argon2.janelaInvasor),
+        n: fmtPotencia(log10Espaco), t: fmtTempo(seg), j: fmtTempo(estado.argon2.janelaInvasor, false),
       });
     }
 
@@ -355,7 +354,7 @@ async function invasor(ctx) {
       let texto;
       if (r.venceu) texto = t('fb.i.venceu', { s: r.senhaBot, t: fmtTempo(r.simulacao.segArgon) });
       else if (!r.cobre) texto = t('fb.i.naoCobre', { s: r.senhaBot });
-      else texto = t('fb.i.lento', { s: r.senhaBot, t: fmtTempo(r.simulacao.segArgon), j: fmtTempo(r.simulacao.janela) });
+      else texto = t('fb.i.lento', { s: r.senhaBot, t: fmtTempo(r.simulacao.segArgon), j: fmtTempo(r.simulacao.janela, false) });
       if (r.tempoEsgotado) texto = `${t('fb.i.tempo')} ${texto}`;
 
       coluna.prepend(resultado(r.venceu, t(r.venceu ? 'fim.vitoria' : 'fim.derrota'), texto));

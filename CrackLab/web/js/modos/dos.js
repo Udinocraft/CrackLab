@@ -46,7 +46,6 @@ function criarGrafico() {
         return [r, k];
       });
       raiz.append(svg('line', { class: 'cap', x1: M, x2: L - M, y1: y(cap), y2: y(cap) }));
-      raiz.append(svg('text', { x: L - M, y: y(cap) - 6, 'text-anchor': 'end' }, t('ds.capacidade')));
       for (const [r, k] of barras) {
         if (!reduzMovimento()) await esperar(140);
         r.setAttribute('y', y(k.carga));

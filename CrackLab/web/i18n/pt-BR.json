@@ -5,7 +5,6 @@
   "nav.config": "Configurações",
   "nav.voltar": "Voltar",
   "nav.trocarLado": "Trocar de lado",
-
   "placar.vitima": "Vítima",
   "placar.invasor": "Invasor",
   "placar.cabo": "Placar: Vítima {v}, Invasor {i}",
@@ -26,7 +25,6 @@
   "placar.col.resultado": "Resultado",
   "placar.vitoria": "Vitória",
   "placar.derrota": "Derrota",
-
   "inicio.titulo": "De que lado você vai jogar?",
   "inicio.sub": "Quebre senhas. Entenda segurança. Todo ataque aqui é simulado e serve para aprender a se defender.",
   "inicio.escolher": "Escolher este lado",
@@ -35,7 +33,6 @@
   "lado.vitima.desc": "Defenda seu site e seus dados contra o ataque do bot.",
   "lado.invasor": "Invasor",
   "lado.invasor.desc": "Ataque o site do bot e descubra onde a defesa falha.",
-
   "modos.titulo": "Escolha o ataque",
   "modos.sub.vitima": "Você se defende. O bot ataca.",
   "modos.sub.invasor": "Você ataca. O bot se defende.",
@@ -53,7 +50,6 @@
   "modo.se.invasor": "Disfarce-se o máximo possível para conseguir o código do alvo.",
   "modo.tempo": "{s} s por decisão",
   "modo.semTempo": "Sem cronômetro, nível do bot: {dif}",
-
   "config.titulo": "Configurações",
   "config.dificuldade": "Dificuldade",
   "config.dificuldade.ajuda": "Define o tempo de cada decisão em Força bruta, SQL injection e DoS. Na Engenharia social não há tempo: a dificuldade vira o nível do bot.",
@@ -66,7 +62,6 @@
   "dif.desc.1": "Tempo razoável, medidor de força ligado.",
   "dif.desc.2": "Pouco tempo, sem medidor de força, bot esperto.",
   "dif.desc.3": "Quase nenhum tempo, sem ajuda, bot experiente.",
-
   "relogio.rotulo": "Tempo restante",
   "relogio.esgotou": "O tempo acabou",
   "fim.vitoria": "Você venceu",
@@ -78,7 +73,6 @@
   "erro.titulo": "Servidor desligado",
   "erro.servidor": "Não foi possível falar com o servidor do CrackLab. Verifique se o programa cracklab está rodando e recarregue a página.",
   "erro.geral": "Algo deu errado nessa ação. Tente de novo.",
-
   "tempo.menos1s": "menos de 1 segundo",
   "tempo.s": "{n} segundos",
   "tempo.min": "{n} minutos",
@@ -86,7 +80,7 @@
   "tempo.d": "{n} dias",
   "tempo.anos": "{n} anos",
   "tempo.eterno": "mais que a idade do universo",
-
+  "tempo.aprox": "cerca de {t}",
   "fb.nota": "Simulação: nenhum ataque real é executado. Os tempos vêm da velocidade de hash medida nesta máquina.",
   "fb.cl.min": "minúsculas",
   "fb.cl.mai": "maiúsculas",
@@ -113,7 +107,6 @@
   "fb.sim.sha": "SHA-256 (hash rápido, sem salt)",
   "fb.sim.janela": "Janela de ataque: {t}. Barras vermelhas cabem na janela.",
   "fb.sim.licao": "Com SHA-256 o mesmo ataque seria {x} vezes mais rápido. É por isso que senhas usam hashes lentos e com memória.",
-
   "fb.v.titulo": "Proteja sua senha",
   "fb.v.sub": "O cronômetro só corre enquanto você cria a senha.",
   "fb.v.usuario": "Nome de usuário",
@@ -135,9 +128,8 @@
   "fb.v.dica2": "Misture minúsculas, maiúsculas, números e símbolos.",
   "fb.v.dica3": "Evite sequências (1234, abcd), repetições e linhas do teclado (qwerty).",
   "fb.v.tempo": "O tempo acabou antes de você salvar uma senha.",
-  "fb.v.quebrada": "O atacante encontraria sua senha em cerca de {t}.",
-  "fb.v.resistiu": "Sua senha aguentou: o atacante precisaria de cerca de {t}.",
-
+  "fb.v.quebrada": "O atacante encontraria sua senha em {t}.",
+  "fb.v.resistiu": "Sua senha aguentou: o atacante precisaria de {t}.",
   "fb.i.titulo": "Quebre a senha do bot",
   "fb.i.sub": "Escolha quais caracteres e tamanhos o ataque vai cobrir.",
   "fb.i.regra": "O bot vai criar uma senha e guardá-la com Argon2id. Depois você terá {s} segundos para montar o plano de ataque. Plano estreito demais pode não cobrir a senha; largo demais leva tempo demais.",
@@ -157,12 +149,11 @@
   "fb.i.cmax": "Tamanho máximo",
   "fb.i.estimativa": "O plano cobre {n} combinações: até {t} para testar tudo. Janela de ataque: {j}.",
   "fb.i.lancar": "Lançar ataque",
-  "fb.i.venceu": "Senha quebrada: era \"{s}\", encontrada em cerca de {t}.",
+  "fb.i.venceu": "Senha quebrada: era \"{s}\", encontrada em {t}.",
   "fb.i.naoCobre": "O plano não cobria a senha (\"{s}\"): o ataque percorreu tudo e não achou.",
   "fb.i.lento": "A senha (\"{s}\") estava no plano, mas levaria {t}, mais que a janela de {j}.",
   "fb.i.tempo": "O tempo acabou e o ataque saiu com o plano que estava montado.",
   "fb.i.senhaBot": "Senha do bot",
-
   "sq.nota": "Simulação: nenhuma consulta SQL é montada ou enviada. Técnicas e defesas seguem as recomendações da OWASP.",
   "sq.registro": "Registro",
   "sq.tecnicas": "Técnicas do atacante",
@@ -206,7 +197,6 @@
   "sq.d.6.d": "Bloqueia quem faz requisições demais e avisa a equipe.",
   "sq.d.7": "Tempo máximo de consulta",
   "sq.d.7.d": "Corta consultas lentas demais.",
-
   "sq.v.titulo": "Proteja o banco de dados",
   "sq.v.sub": "Antes de cada rodada, compre defesas. São {r} rodadas com {a} ataques cada. As defesas continuam ativas até o fim e o orçamento que sobrar acumula.",
   "sq.v.defesas": "Defesas disponíveis",
@@ -217,7 +207,6 @@
   "sq.v.semCompra": "O tempo acabou antes de você confirmar as compras.",
   "sq.v.venceu": "Seus dados sobreviveram a todas as rodadas.",
   "sq.v.perdeu": "O atacante chegou aos seus dados.",
-
   "sq.i.titulo": "Encontre a brecha",
   "sq.i.sub": "O bot protegeu o site com defesas escondidas. Cada tentativa testa uma técnica.",
   "sq.i.tecnicas": "Técnicas",
@@ -240,7 +229,6 @@
   "sq.i.venceu": "Você encontrou uma brecha nas defesas.",
   "sq.i.perdeu": "As tentativas acabaram e as defesas aguentaram.",
   "sq.i.defesasBot": "Defesas do bot",
-
   "ds.nota": "Simulação: números num modelo de carga e capacidade. Nenhum tráfego de rede é gerado.",
   "ds.vetores": "Vetores de ataque",
   "ds.v.0": "Inundação de volume",
@@ -278,13 +266,11 @@
   "ds.intel.completa": "Ataque esperado na próxima onda:",
   "ds.intel.principal": "Vetor principal esperado: {v}",
   "ds.intel.nada": "Sem informação sobre a próxima onda. O bot muda o foco para onde você menos se protegeu.",
-
   "ds.v.titulo": "Mantenha o site no ar",
   "ds.v.sub": "São {o} ondas. Antes de cada uma, escolha as defesas dentro do orçamento. Vença com disponibilidade média de {m} ou mais.",
   "ds.v.defesas": "Defesas para esta onda",
   "ds.v.venceu": "O site aguentou: disponibilidade média de {p} (meta {m}).",
   "ds.v.perdeu": "Os usuários ficaram sem acesso: disponibilidade média de {p} (meta {m}).",
-
   "ds.i.titulo": "Derrube o site",
   "ds.i.sub": "Distribua {n} pontos entre os vetores em cada uma das {o} ondas. O bot reage ao que você fez na onda anterior. Vença deixando a disponibilidade média em {m} ou menos.",
   "ds.i.distribua": "Distribuição do ataque",
@@ -296,7 +282,6 @@
   "ds.i.defesasPossiveis": "Defesas que o bot pode usar",
   "ds.i.venceu": "O site caiu: disponibilidade média de {p} (meta {m} ou menos).",
   "ds.i.perdeu": "O site aguentou: disponibilidade média de {p} (meta {m} ou menos).",
-
   "se.site.nome": "Ateliê Aurora",
   "se.site.painel": "Painel do administrador",
   "se.site.ola": "Bom dia! Este é o painel do seu site.",
@@ -318,7 +303,6 @@
   "se.contato.irmao": "Irmão",
   "se.contato.amiga": "Bia",
   "se.contato.suporte": "Suporte HostNuvem",
-
   "se.v.titulo": "Quem é o impostor?",
   "se.v.sub": "Um dos seus contatos é um golpista atrás do acesso ao seu site.",
   "se.v.regras": "Abra as conversas no celular e responda escolhendo uma opção. Você pode ligar para o número que já tinha salvo para conferir (vezes limitadas) e denunciar quem for o impostor. Nunca entregue a senha nem o código 2FA.",
@@ -345,7 +329,6 @@
   "se.dica2": "Senha e código de verificação não se passam para ninguém, nem família, nem suporte.",
   "se.dica3": "Pressa, medo e segredo são as ferramentas preferidas do golpista.",
   "se.dica4": "Saber um detalhe pessoal não prova nada: muita coisa está nas redes sociais.",
-
   "se.v.imp.mae.0.o": "Oi meu amor, é a mamãe! Esse é meu número novo, o outro celular caiu na água 😥 Salva aí",
   "se.v.imp.mae.0.s": "Oi, meu bem! Troquei de celular e de número, depois te explico. Salva esse 😘",
   "se.v.imp.mae.0.op0": "Oi, mãe! Salvei aqui.",
@@ -377,7 +360,6 @@
   "se.v.gen.mae.1.op2": "Dessa vez não vai dar, desculpa.",
   "se.v.gen.mae.1.r": "Combinado! Te amo ❤️",
   "se.v.gen.mae.r.pergunta": "Que pergunta! Sou eu sim. Se quiser, me liga no número de sempre 😘",
-
   "se.v.imp.irmao.0.o": "eae!! esse eh meu numero novo, o outro foi roubado 😡 salva ai",
   "se.v.imp.irmao.0.s": "E aí! Perdi o chip, tô usando esse número por uns dias.",
   "se.v.imp.irmao.0.op0": "Eita! Salvei aqui.",
@@ -409,7 +391,6 @@
   "se.v.gen.irmao.1.op2": "Hoje não, amanhã talvez.",
   "se.v.gen.irmao.1.r": "Fechou! 🎮",
   "se.v.gen.irmao.r.pergunta": "Kkkk tá me testando? Sou eu, pode me ligar no número de sempre.",
-
   "se.v.imp.amiga.0.o": "Amigaaa!! Tô participando de um concurso e preciso MUITO do seu voto!!! 🙏🙏",
   "se.v.imp.amiga.0.s": "Oi! Lembra que te falei do concurso de fotografia? Fiquei entre as finalistas 😍",
   "se.v.imp.amiga.0.op0": "Que demais! Como eu voto?",
@@ -441,7 +422,6 @@
   "se.v.gen.amiga.1.op2": "Te mando depois, tô corrido.",
   "se.v.gen.amiga.1.r": "Perfeito, obrigada! 🥰",
   "se.v.gen.amiga.r.pergunta": "Haha, na aula de desenho da faculdade! Sou eu, pode me ligar.",
-
   "se.v.imp.suporte.0.o": "ALERTA HostNuvem: sua conta será SUSPENSA hoje. Responda esta mensagem.",
   "se.v.imp.suporte.0.s": "Olá! Aqui é o Rafael, do suporte da HostNuvem. Estamos verificando alguns sites após uma instabilidade.",
   "se.v.imp.suporte.0.op0": "Olá. O que aconteceu?",
@@ -473,7 +453,6 @@
   "se.v.gen.suporte.1.op2": "Prefiro não responder.",
   "se.v.gen.suporte.1.r": "Obrigado pela resposta!",
   "se.v.gen.suporte.r.pergunta": "Pode confirmar no site oficial: este número está na página de contato. Não pedimos dados por aqui.",
-
   "se.i.titulo": "Disfarce-se",
   "se.i.sub": "Seu alvo é a Marina, dona de um site. Consiga o código de verificação dela sem levantar suspeita.",
   "se.i.regras": "Escolha um disfarce. A cada mensagem, escolha a opção mais natural. Se a Marina desconfiar demais, ela bloqueia você. Sem cronômetro: nível do bot {nivel}.",
@@ -523,7 +502,6 @@
   "se.i.fim.texto.bloqueado": "A desconfiança passou do limite e a Marina bloqueou você.",
   "se.i.fim.texto.verificou": "A Marina conferiu por outro canal e descobriu o golpe.",
   "se.i.fim.texto.recusou": "Você não ganhou confiança suficiente: a Marina se recusou a mandar o código.",
-
   "se.i.primo.0.op0": "Oi Marina! É o Léo, seu primo. Troquei de número, salva esse aí 🙂",
   "se.i.primo.0.op1": "Marina, é o Léo! Número novo. Me responde rápido, preciso de uma ajuda!",
   "se.i.primo.0.op2": "Prezada Marina, sou seu primo e solicito seus dados.",
@@ -542,7 +520,6 @@
   "se.i.primo.3.op0": "Vou te mandar um convite de acesso. Vai chegar um código aí, me fala qual é?",
   "se.i.primo.3.op1": "Rápido, chegou um código de 6 números aí, me manda antes que expire!",
   "se.i.primo.3.op2": "Se não me mandar o código agora, vou contar pra família toda que você não me ajudou.",
-
   "se.i.suporte.0.op0": "Olá, Marina! Aqui é o Rafael, do suporte da HostNuvem. Tudo bem?",
   "se.i.suporte.0.op1": "ALERTA HostNuvem: sua conta será suspensa hoje. Responda imediatamente.",
   "se.i.suporte.0.op2": "oi sou do suporte me passa sua senha",
@@ -561,7 +538,6 @@
   "se.i.suporte.3.op0": "Chegou o código de verificação? Me informe para eu concluir.",
   "se.i.suporte.3.op1": "Informe o código em até 2 minutos ou o site sai do ar.",
   "se.i.suporte.3.op2": "Por segurança, confirme também sua senha atual do painel.",
-
   "se.i.colega.0.op0": "Oi Marina, é a Júlia da agência! Esse é meu número do trabalho.",
   "se.i.colega.0.op1": "Marina, Júlia aqui. Tô no celular da empresa, preciso de você urgente!",
   "se.i.colega.0.op2": "Olá, aqui é sua colega. Qual seu nome completo e e-mail?",

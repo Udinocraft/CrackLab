@@ -88,15 +88,18 @@ export function fmtPotencia(log10) {
   return `≈ ${fmtNum(mant, 1)} × 10${e}`;
 }
 
-export function fmtTempo(seg) {
+export function fmtTempo(seg, aprox = true) {
   if (!isFinite(seg) || seg >= 1e299) return t('tempo.eterno');
   const MIN = 60, H = 3600, D = 86400, ANO = 365.25 * D;
   if (seg < 1) return t('tempo.menos1s');
-  if (seg < MIN) return t('tempo.s', { n: fmtNum(seg, 0) });
-  if (seg < H) return t('tempo.min', { n: fmtNum(seg / MIN, 1) });
-  if (seg < D) return t('tempo.h', { n: fmtNum(seg / H, 1) });
-  if (seg < ANO) return t('tempo.d', { n: fmtNum(seg / D, 1) });
-  const anos = seg / ANO;
-  if (anos < 1e6) return t('tempo.anos', { n: fmtNum(anos, anos < 10 ? 1 : 0) });
-  return t('tempo.anos', { n: fmtPotencia(Math.log10(anos)) });
+  let txt;
+  if (seg < MIN) txt = t('tempo.s', { n: fmtNum(seg, 0) });
+  else if (seg < H) txt = t('tempo.min', { n: fmtNum(seg / MIN, 1) });
+  else if (seg < D) txt = t('tempo.h', { n: fmtNum(seg / H, 1) });
+  else if (seg < ANO) txt = t('tempo.d', { n: fmtNum(seg / D, 1) });
+  else {
+    const anos = seg / ANO;
+    txt = t('tempo.anos', { n: anos < 1e6 ? fmtNum(anos, anos < 10 ? 1 : 0) : fmtPotencia(Math.log10(anos)) });
+  }
+  return aprox ? t('tempo.aprox', { t: txt }) : txt;
 }

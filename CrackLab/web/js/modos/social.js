@@ -38,6 +38,7 @@ function resultado(venceu, texto) {
 async function vitima(ctx) {
   const { main } = ctx;
   let s = await api.post('/api/se/vitima/iniciar', { usuario: ctx.usuario });
+  const nivelBot = s.nivel;
   const sessao = s.sessao;
   const conversas = s.contatos.map(() => []);
   const naoLidas = s.contatos.map(() => 0);
@@ -100,7 +101,7 @@ async function vitima(ctx) {
     limpar(statusJogo).append(
       el('span', {}, t('se.v.verificacoes'), ' ', el('b', {}, String(s.verificacoes))),
       el('span', {}, t('se.v.vidas'), ' ', el('b', {}, String(s.vidas))),
-      el('span', {}, t('se.v.nivel'), ' ', el('b', {}, ctx.nomeDificuldade(s.nivel))));
+      el('span', {}, t('se.v.nivel'), ' ', el('b', {}, ctx.nomeDificuldade(nivelBot))));
   }
 
   function desenharLista() {
