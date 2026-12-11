@@ -3,7 +3,15 @@
 
 #include <stddef.h>
 
-/* Niveis de dificuldade: definem o tempo do jogo. */
+/*
+ * Config.h
+ * ---------------------------------------------------------
+ * Dificuldade do jogo. Nos modos Forca Bruta, SQL Injection e
+ * DoS ela define o TEMPO de cada decisao/rodada. Na Engenharia
+ * Social nao ha tempo: ela vira so o NIVEL DO BOT.
+ * ---------------------------------------------------------
+ */
+
 typedef enum {
     DIF_EASY,       /* 60 segundos */
     DIF_OK,         /* 30 segundos */
@@ -15,19 +23,15 @@ typedef enum {
 void config_definir_dificuldade(Dificuldade d);
 Dificuldade config_dificuldade(void);
 
-/* Tempo em segundos de uma dificuldade / da dificuldade atual. */
 int config_tempo_de(Dificuldade d);
 int config_tempo_segundos(void);
 
-/* Nome fixo ("Easy", "Ok", "Hard", "Ultra Hard") e rotulo com
-   tempo ("Easy (60s)"). */
 const char *config_nome(Dificuldade d);
-void config_rotulo(Dificuldade d, char *saida, size_t tam);
 
-/* A partir de qual dificuldade o indicador visual de forca da
-   senha (modo vitima) fica escondido. Em Hard e Ultra Hard o
-   jogador nao tem mais essa ajuda: tempo curto demais para
-   contar com feedback de forca. */
+/* Em Hard e Ultra Hard o indicador de forca da senha fica escondido. */
 int config_mostrar_indicador_forca(Dificuldade d);
+
+/* Converte inteiro vindo da API em Dificuldade valida. */
+Dificuldade config_validar(int valor);
 
 #endif /* CONFIG_H */

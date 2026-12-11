@@ -1,0 +1,986 @@
+/*
+ * Api.c - rotas JSON do CrackLab. Ver Api.h.
+ */
+#define _POSIX_C_SOURCE 200809L
+#include "Api.h"
+#include "Json.h"
+#include "Config.h"
+#include "Placar.h"
+#include "Hash.h"
+#include "ForcaBruta.h"
+#include "SqlSim.h"
+#include "DosSim.h"
+#include "EngSocial.h"
+#include "Aleatorio.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+#include <pthread.h>
+
+#define VERSAO "3.0"
+#define MAX_SESSOES 128
+#define SESSAO_EXPIRA_S 3600
+#define FOLGA_PRAZO 1.5   /* segundos de tolerancia (latencia da rede/animacao) */
+
+/* ------------------------------- sessoes ------------------------------- */
+
+typedef enum {
+    S_FB_VIT, S_FB_INV, S_SQ_VIT, S_SQ_INV, S_DS_VIT, S_DS_INV, S_SE_VIT, S_SE_INV
+} TipoSessao;
+
+typedef struct {
+    int enviada;
+} FbVitima;
+
+typedef struct {
+    char senha[32];          /* senha do bot: so revelada no fim */
+    AnaliseSenha analise;
+    HashSenha hash;
+    int jogado;
+} FbInvasor;
+
+typedef struct {
+    int usada;
+    char id[33];
+    TipoSessao tipo;
+    Dificuldade dif;
+    double ultimoUso;
+    double prazo;            /* fim da decisao atual (relogio monotonico) */
+    char usuario[64];
+    int registrada;
+    unsigned int semente2fa; /* eng. social: gera o codigo 2FA do painel */
+    union {
+        FbVitima fbv;
+        FbInvasor fbi;
+        SqlVitima sqv;
+        SqlInvasor sqi;
+        DosJogo ds;
+        SeVitima sev;
+        SeInvasor sei;
+    } u;
+} Sessao;
+
+static Sessao g_sessoes[MAX_SESSOES];
+static pthread_mutex_t g_trava = PTHREAD_MUTEX_INITIALIZER;
+static char g_idioma[16] = "pt-BR";
+
+static double agora(void) {
+    struct timespec t;
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    return (double)t.tv_sec + (double)t.tv_nsec / 1e9;
+}
+
+/* Cria sessao nova (chamar com a trava). Reaproveita a mais antiga
+   se a tabela estiver cheia. */
+static Sessao *sessao_nova(TipoSessao tipo, const char *usuario) {
+    double t = agora();
+    Sessao *livre = NULL, *antiga = &g_sessoes[0];
+    for (int i = 0; i < MAX_SESSOES; i++) {
+        Sessao *s = &g_sessoes[i];
+        if (s->usada && t - s->ultimoUso > SESSAO_EXPIRA_S) s->usada = 0;
+        if (!s->usada && !livre) livre = s;
+        if (s->ultimoUso < antiga->ultimoUso) antiga = s;
+    }
+    Sessao *s = livre ? livre : antiga;
+    hash_apagar(s, sizeof(*s));
+    s->usada = 1;
+    s->tipo = tipo;
+    s->dif = config_dificuldade();
+    s->ultimoUso = t;
+
+    unsigned char bytes[16];
+    aleatorio_bytes(bytes, sizeof(bytes));
+    for (int i = 0; i < 16; i++) snprintf(s->id + i * 2, 3, "%02x", bytes[i]);
+    aleatorio_bytes(&s->semente2fa, sizeof(s->semente2fa));
+
+    snprintf(s->usuario, sizeof(s->usuario), "%s", (usuario && usuario[0]) ? usuario : "-");
+    return s;
+}
+
+static Sessao *sessao_achar(const char *id, TipoSessao tipo) {
+    if (!id || strlen(id) != 32) return NULL;
+    for (int i = 0; i < MAX_SESSOES; i++) {
+        Sessao *s = &g_sessoes[i];
+        if (s->usada && s->tipo == tipo && strcmp(s->id, id) == 0) {
+            s->ultimoUso = agora();
+            return s;
+        }
+    }
+    return NULL;
+}
+
+static void definir_prazo(Sessao *s) { s->prazo = agora() + config_tempo_de(s->dif) + FOLGA_PRAZO; }
+static int atrasado(const Sessao *s) { return agora() > s->prazo; }
+
+static void registrar(Sessao *s, Modo modo, TipoAtaque ataque, int jogadorVenceu, double pontos) {
+    if (s->registrada) return;
+    s->registrada = 1;
+    Partida p;
+    memset(&p, 0, sizeof(p));
+    p.quando = (long long)time(NULL);
+    p.modo = modo;
+    p.ataque = ataque;
+    p.dificuldade = s->dif;
+    p.usuarioVenceu = jogadorVenceu;
+    p.ataqueVenceu = (modo == MODO_INVASOR) ? jogadorVenceu : !jogadorVenceu;
+    p.pontos = pontos;
+    snprintf(p.usuario, sizeof(p.usuario), "%s", s->usuario);
+    placar_registrar(&p);
+}
+
+/* ------------------------------ respostas ------------------------------ */
+
+static void enviar_json(Resposta *r, Json *j, int status) {
+    if (j->erro || !j->dados) { json_liberar(j); r->status = 500; return; }
+    r->status = status;
+    r->corpo = j->dados;
+    r->tam = j->tam;
+    j->dados = NULL; /* posse passa para a resposta */
+}
+
+static void erro(Resposta *r, int status, const char *codigo) {
+    Json j;
+    json_iniciar(&j);
+    json_abre_obj(&j, NULL);
+    json_str(&j, "erro", codigo);
+    json_fecha_obj(&j);
+    enviar_json(r, &j, status);
+}
+
+static void escrever_placar(Json *j) {
+    ResumoPlacar rp = placar_resumo();
+    json_abre_obj(j, "placar");
+    json_int(j, "pontosVitima", rp.pontosVitima);
+    json_int(j, "pontosInvasor", rp.pontosInvasor);
+    json_int(j, "vitorias", rp.vitorias);
+    json_int(j, "derrotas", rp.derrotas);
+    json_int(j, "sequenciaAtual", rp.sequenciaAtual);
+    json_int(j, "melhorSequencia", rp.melhorSequencia);
+    json_int(j, "total", rp.total);
+    json_fecha_obj(j);
+}
+
+static void escrever_fim(Json *j, int fim, int venceu) {
+    json_bool(j, "fim", fim);
+    if (fim) {
+        json_bool(j, "venceu", venceu);
+        escrever_placar(j);
+    }
+}
+
+/* ------------------------------- estado ------------------------------- */
+
+static void escrever_estado(Json *j) {
+    json_abre_obj(j, NULL);
+    json_str(j, "versao", VERSAO);
+    json_int(j, "dificuldade", config_dificuldade());
+    json_str(j, "idioma", g_idioma);
+    json_abre_arr(j, "dificuldades");
+    for (int d = 0; d < DIF_TOTAL; d++) {
+        json_abre_obj(j, NULL);
+        json_int(j, "id", d);
+        json_str(j, "nome", config_nome((Dificuldade)d));
+        json_int(j, "tempo", config_tempo_de((Dificuldade)d));
+        json_bool(j, "indicadorForca", config_mostrar_indicador_forca((Dificuldade)d));
+        json_fecha_obj(j);
+    }
+    json_fecha_arr(j);
+    json_abre_obj(j, "argon2");
+    json_int(j, "t", ARGON2_JOGO_T);
+    json_int(j, "m", ARGON2_JOGO_M);
+    json_int(j, "p", ARGON2_JOGO_P);
+    json_int(j, "prodT", ARGON2_PROD_T);
+    json_int(j, "prodM", ARGON2_PROD_M);
+    json_num(j, "taxaLocal", fb_taxa_argon_local());
+    json_num(j, "taxaShaLocal", fb_taxa_sha_local());
+    json_num(j, "multInvasor", fb_multiplicador_invasor());
+    json_num(j, "janelaInvasor", fb_janela_invasor());
+    json_num(j, "janelaVitima", FB_JANELA_SEGUNDOS);
+    json_abre_arr(j, "multVitima");
+    for (int d = 0; d < DIF_TOTAL; d++) json_num(j, NULL, fb_multiplicador_atacante((Dificuldade)d));
+    json_fecha_arr(j);
+    json_fecha_obj(j);
+    escrever_placar(j);
+    json_fecha_obj(j);
+}
+
+static void rota_estado(Resposta *r) {
+    Json j;
+    json_iniciar(&j);
+    escrever_estado(&j);
+    enviar_json(r, &j, 200);
+}
+
+static void rota_config(const Requisicao *req, Resposta *r) {
+    long long dif;
+    if (json_ler_int(req->corpo, "dificuldade", &dif)) config_definir_dificuldade(config_validar((int)dif));
+    char idioma[16];
+    if (json_ler_str(req->corpo, "idioma", idioma, sizeof(idioma))) {
+        int ok = idioma[0] != '\0';
+        for (char *c = idioma; *c; c++)
+            if (!((*c >= 'a' && *c <= 'z') || (*c >= 'A' && *c <= 'Z') || (*c >= '0' && *c <= '9') || *c == '-')) ok = 0;
+        if (ok) {
+            pthread_mutex_lock(&g_trava);
+            snprintf(g_idioma, sizeof(g_idioma), "%s", idioma);
+            pthread_mutex_unlock(&g_trava);
+        }
+    }
+    rota_estado(r);
+}
+
+static void rota_placar(Resposta *r) {
+    Partida ultimas[30];
+    int n = placar_ultimas(ultimas, 30);
+    Json j;
+    json_iniciar(&j);
+    json_abre_obj(&j, NULL);
+    escrever_placar(&j);
+    json_abre_arr(&j, "partidas");
+    for (int i = 0; i < n; i++) {
+        json_abre_obj(&j, NULL);
+        json_int(&j, "quando", ultimas[i].quando);
+        json_int(&j, "modo", ultimas[i].modo);
+        json_int(&j, "ataque", ultimas[i].ataque);
+        json_int(&j, "dificuldade", ultimas[i].dificuldade);
+        json_bool(&j, "venceu", ultimas[i].usuarioVenceu);
+        json_str(&j, "usuario", ultimas[i].usuario);
+        json_fecha_obj(&j);
+    }
+    json_fecha_arr(&j);
+    json_fecha_obj(&j);
+    enviar_json(r, &j, 200);
+}
+
+/* --------------------------- FORCA BRUTA --------------------------- */
+
+static void escrever_analise(Json *j, const char *chave, const AnaliseSenha *a) {
+    json_abre_obj(j, chave);
+    json_int(j, "comprimento", a->comprimento);
+    json_int(j, "classes", a->classes);
+    json_int(j, "alfabeto", a->tamanhoAlfabeto);
+    json_int(j, "padroes", a->padroes);
+    json_num(j, "log10Combinacoes", a->log10Combinacoes);
+    json_num(j, "bits", a->bitsEntropia);
+    json_int(j, "pontuacao", a->pontuacao);
+    json_int(j, "classificacao", a->classificacao);
+    json_fecha_obj(j);
+}
+
+static void escrever_sim(Json *j, const char *chave, const SimulacaoForca *s) {
+    json_abre_obj(j, chave);
+    json_num(j, "taxaArgon", s->taxaArgon);
+    json_num(j, "taxaArgonProd", s->taxaArgonProd);
+    json_num(j, "taxaSha", s->taxaSha);
+    json_num(j, "segArgon", s->segArgon);
+    json_num(j, "segArgonProd", s->segArgonProd);
+    json_num(j, "segSha", s->segSha);
+    json_num(j, "janela", s->janela);
+    json_bool(j, "quebrada", s->quebrada);
+    json_num(j, "fracao", s->fracaoPercorrida);
+    json_fecha_obj(j);
+}
+
+static void rota_fb_forca(const Requisicao *req, Resposta *r) {
+    char senha[256];
+    if (!json_ler_str(req->corpo, "senha", senha, sizeof(senha))) { erro(r, 400, "senha"); return; }
+    Json j;
+    json_iniciar(&j);
+    json_abre_obj(&j, NULL);
+    if (config_mostrar_indicador_forca(config_dificuldade())) {
+        AnaliseSenha a = fb_analisar(senha);
+        json_bool(&j, "oculto", 0);
+        escrever_analise(&j, "analise", &a);
+    } else {
+        json_bool(&j, "oculto", 1);
+    }
+    json_fecha_obj(&j);
+    hash_apagar(senha, sizeof(senha));
+    enviar_json(r, &j, 200);
+}
+
+static void rota_fb_vitima_iniciar(const Requisicao *req, Resposta *r) {
+    char usuario[64] = "";
+    json_ler_str(req->corpo, "usuario", usuario, sizeof(usuario));
+    pthread_mutex_lock(&g_trava);
+    Sessao *s = sessao_nova(S_FB_VIT, usuario);
+    definir_prazo(s);
+    Json j;
+    json_iniciar(&j);
+    json_abre_obj(&j, NULL);
+    json_str(&j, "sessao", s->id);
+    json_int(&j, "tempo", config_tempo_de(s->dif));
+    json_int(&j, "dificuldade", s->dif);
+    json_bool(&j, "indicador", config_mostrar_indicador_forca(s->dif));
+    json_fecha_obj(&j);
+    pthread_mutex_unlock(&g_trava);
+    enviar_json(r, &j, 200);
+}
+
+static void rota_fb_vitima_enviar(const Requisicao *req, Resposta *r) {
+    char id[40] = "", senha[256] = "";
+    json_ler_str(req->corpo, "sessao", id, sizeof(id));
+    json_ler_str(req->corpo, "senha", senha, sizeof(senha));
+
+    pthread_mutex_lock(&g_trava);
+    Sessao *s = sessao_achar(id, S_FB_VIT);
+    if (!s) { pthread_mutex_unlock(&g_trava); hash_apagar(senha, sizeof(senha)); erro(r, 404, "sessao"); return; }
+    if (s->u.fbv.enviada) { pthread_mutex_unlock(&g_trava); hash_apagar(senha, sizeof(senha)); erro(r, 409, "ja_enviada"); return; }
+    s->u.fbv.enviada = 1;
+
+    Json j;
+    json_iniciar(&j);
+    json_abre_obj(&j, NULL);
+
+    if (atrasado(s) || senha[0] == '\0') {
+        json_bool(&j, "tempoEsgotado", 1);
+        registrar(s, MODO_VITIMA, ATQ_FORCA_BRUTA, 0, 0);
+        escrever_fim(&j, 1, 0);
+    } else {
+        HashSenha h;
+        AnaliseSenha a = fb_analisar(senha);
+        int okHash = hash_criar(senha, &h) == 0;
+        SimulacaoForca sim = fb_simular(a.log10Combinacoes, s->dif);
+        json_bool(&j, "tempoEsgotado", 0);
+        json_str(&j, "hash", okHash ? h.codificado : "");
+        escrever_analise(&j, "analise", &a);
+        escrever_sim(&j, "simulacao", &sim);
+        registrar(s, MODO_VITIMA, ATQ_FORCA_BRUTA, !sim.quebrada, a.log10Combinacoes);
+        escrever_fim(&j, 1, !sim.quebrada);
+        hash_apagar(&h, sizeof(h));
+    }
+    json_fecha_obj(&j);
+    pthread_mutex_unlock(&g_trava);
+    hash_apagar(senha, sizeof(senha));
+    enviar_json(r, &j, 200);
+}
+
+static void rota_fb_invasor_iniciar(const Requisicao *req, Resposta *r) {
+    char usuario[64] = "";
+    json_ler_str(req->corpo, "usuario", usuario, sizeof(usuario));
+    pthread_mutex_lock(&g_trava);
+    Sessao *s = sessao_nova(S_FB_INV, usuario);
+    FbInvasor *b = &s->u.fbi;
+    fb_gerar_senha_bot(s->dif, b->senha, sizeof(b->senha));
+    b->analise = fb_analisar(b->senha);
+    hash_criar(b->senha, &b->hash);
+    definir_prazo(s);
+
+    Json j;
+    json_iniciar(&j);
+    json_abre_obj(&j, NULL);
+    json_str(&j, "sessao", s->id);
+    json_int(&j, "tempo", config_tempo_de(s->dif));
+    json_int(&j, "dificuldade", s->dif);
+    json_str(&j, "hash", b->hash.codificado);
+    /* Informacao vazada sobre a senha do bot, menor quanto mais dificil */
+    json_abre_obj(&j, "intel");
+    if (s->dif == DIF_EASY) {
+        json_int(&j, "comprimento", b->analise.comprimento);
+        json_int(&j, "classes", b->analise.classes);
+    } else if (s->dif == DIF_OK) {
+        json_int(&j, "comprimento", b->analise.comprimento);
+    } else if (s->dif == DIF_HARD) {
+        int min = b->analise.comprimento - 1 - aleatorio_int(2);
+        json_int(&j, "compMin", min < 1 ? 1 : min);
+        json_int(&j, "compMax", min + 3);
+    }
+    json_fecha_obj(&j);
+    json_fecha_obj(&j);
+    pthread_mutex_unlock(&g_trava);
+    enviar_json(r, &j, 200);
+}
+
+static void rota_fb_invasor_atacar(const Requisicao *req, Resposta *r) {
+    char id[40] = "";
+    long long classes = CL_MINUSCULA | CL_MAIUSCULA | CL_DIGITO | CL_SIMBOLO, cmin = 1, cmax = 8;
+    json_ler_str(req->corpo, "sessao", id, sizeof(id));
+
+    pthread_mutex_lock(&g_trava);
+    Sessao *s = sessao_achar(id, S_FB_INV);
+    if (!s) { pthread_mutex_unlock(&g_trava); erro(r, 404, "sessao"); return; }
+    FbInvasor *b = &s->u.fbi;
+    if (b->jogado) { pthread_mutex_unlock(&g_trava); erro(r, 409, "ja_jogado"); return; }
+    b->jogado = 1;
+
+    int late = atrasado(s);
+    if (!late) {
+        json_ler_int(req->corpo, "classes", &classes);
+        json_ler_int(req->corpo, "compMin", &cmin);
+        json_ler_int(req->corpo, "compMax", &cmax);
+    }
+    if (cmin < 1) cmin = 1;
+    if (cmin > 64) cmin = 64;
+    if (cmax < cmin) cmax = cmin;
+    if (cmax > 64) cmax = 64;
+    PlanoAtaque plano = { (int)classes & 15, (int)cmin, (int)cmax };
+    ResultadoPlano res = fb_avaliar_plano(&plano, &b->analise, s->dif);
+    int venceu = res.sim.quebrada;
+    registrar(s, MODO_INVASOR, ATQ_FORCA_BRUTA, venceu, res.log10Espaco);
+
+    Json j;
+    json_iniciar(&j);
+    json_abre_obj(&j, NULL);
+    json_bool(&j, "tempoEsgotado", late);
+    json_abre_obj(&j, "plano");
+    json_int(&j, "classes", plano.classes ? plano.classes : CL_MINUSCULA);
+    json_int(&j, "compMin", plano.compMin);
+    json_int(&j, "compMax", plano.compMax);
+    json_fecha_obj(&j);
+    json_bool(&j, "cobre", res.cobre);
+    json_num(&j, "log10Espaco", res.log10Espaco);
+    escrever_sim(&j, "simulacao", &res.sim);
+    json_str(&j, "senhaBot", b->senha);
+    escrever_analise(&j, "analiseBot", &b->analise);
+    escrever_fim(&j, 1, venceu);
+    json_fecha_obj(&j);
+    pthread_mutex_unlock(&g_trava);
+    enviar_json(r, &j, 200);
+}
+
+/* ---------------------------- SQL INJECTION ---------------------------- */
+
+static void escrever_catalogo_sql(Json *j) {
+    json_abre_arr(j, "defesas");
+    for (int d = 0; d < SQ_D_TOTAL; d++) {
+        json_abre_obj(j, NULL);
+        json_int(j, "id", d);
+        json_int(j, "custo", sq_custo((SqlDefesa)d));
+        json_abre_arr(j, "bloqueia");
+        for (int t = 0; t < SQ_T_TOTAL; t++) if (sq_bloqueia((SqlDefesa)d, (SqlTecnica)t)) json_int(j, NULL, t);
+        json_fecha_arr(j);
+        json_bool(j, "parcial", d == SQ_D_WAF);
+        json_fecha_obj(j);
+    }
+    json_fecha_arr(j);
+    json_abre_arr(j, "tecnicas");
+    for (int t = 0; t < SQ_T_TOTAL; t++) {
+        json_abre_obj(j, NULL);
+        json_int(j, "id", t);
+        json_int(j, "dano", sq_dano((SqlTecnica)t));
+        json_bool(j, "waf", sq_waf_atua((SqlTecnica)t));
+        json_fecha_obj(j);
+    }
+    json_fecha_arr(j);
+}
+
+static void escrever_sql_vitima(Json *j, const SqlVitima *v) {
+    json_int(j, "rodada", v->rodada);
+    json_int(j, "totalRodadas", v->totalRodadas);
+    json_int(j, "orcamento", v->orcamento);
+    json_int(j, "integridade", v->integridade);
+    json_int(j, "integridadeMax", v->integridadeMax);
+    json_abre_arr(j, "ativas");
+    for (int d = 0; d < SQ_D_TOTAL; d++) if (v->ativas[d]) json_int(j, NULL, d);
+    json_fecha_arr(j);
+}
+
+static void rota_sq_vitima_iniciar(const Requisicao *req, Resposta *r) {
+    char usuario[64] = "";
+    json_ler_str(req->corpo, "usuario", usuario, sizeof(usuario));
+    pthread_mutex_lock(&g_trava);
+    Sessao *s = sessao_nova(S_SQ_VIT, usuario);
+    sq_vitima_iniciar(&s->u.sqv, s->dif);
+    definir_prazo(s);
+    Json j;
+    json_iniciar(&j);
+    json_abre_obj(&j, NULL);
+    json_str(&j, "sessao", s->id);
+    json_int(&j, "tempo", config_tempo_de(s->dif));
+    json_int(&j, "dificuldade", s->dif);
+    json_int(&j, "ataquesPorRodada", 2);
+    escrever_catalogo_sql(&j);
+    escrever_sql_vitima(&j, &s->u.sqv);
+    json_fecha_obj(&j);
+    pthread_mutex_unlock(&g_trava);
+    enviar_json(r, &j, 200);
+}
+
+static void rota_sq_vitima_rodada(const Requisicao *req, Resposta *r) {
+    char id[40] = "";
+    int compras[SQ_D_TOTAL];
+    json_ler_str(req->corpo, "sessao", id, sizeof(id));
+    int n = json_ler_arr_int(req->corpo, "comprar", compras, SQ_D_TOTAL);
+    if (n < 0) n = 0;
+
+    pthread_mutex_lock(&g_trava);
+    Sessao *s = sessao_achar(id, S_SQ_VIT);
+    if (!s || s->u.sqv.fim) { pthread_mutex_unlock(&g_trava); erro(r, 404, "sessao"); return; }
+    int late = atrasado(s);
+    SqlRodada rod = sq_vitima_rodada(&s->u.sqv, compras, n, late);
+    SqlVitima *v = &s->u.sqv;
+    if (!v->fim) definir_prazo(s);
+    else registrar(s, MODO_VITIMA, ATQ_SQL_INJECTION, v->venceu, v->integridade);
+
+    Json j;
+    json_iniciar(&j);
+    json_abre_obj(&j, NULL);
+    json_bool(&j, "tempoEsgotado", late);
+    json_abre_arr(&j, "compradas");
+    for (int d = 0; d < SQ_D_TOTAL; d++) if (rod.compradas[d]) json_int(&j, NULL, d);
+    json_fecha_arr(&j);
+    json_abre_arr(&j, "ataques");
+    for (int i = 0; i < rod.qtd; i++) {
+        json_abre_obj(&j, NULL);
+        json_int(&j, "tecnica", rod.ataques[i].tecnica);
+        json_bool(&j, "bloqueado", rod.ataques[i].bloqueado);
+        json_int(&j, "bloqueadoPor", rod.ataques[i].bloqueadoPor);
+        json_int(&j, "dano", rod.ataques[i].dano);
+        json_fecha_obj(&j);
+    }
+    json_fecha_arr(&j);
+    escrever_sql_vitima(&j, v);
+    escrever_fim(&j, v->fim, v->venceu);
+    json_fecha_obj(&j);
+    pthread_mutex_unlock(&g_trava);
+    enviar_json(r, &j, 200);
+}
+
+static void rota_sq_invasor_iniciar(const Requisicao *req, Resposta *r) {
+    char usuario[64] = "";
+    json_ler_str(req->corpo, "usuario", usuario, sizeof(usuario));
+    pthread_mutex_lock(&g_trava);
+    Sessao *s = sessao_nova(S_SQ_INV, usuario);
+    sq_invasor_iniciar(&s->u.sqi, s->dif);
+    definir_prazo(s);
+    Json j;
+    json_iniciar(&j);
+    json_abre_obj(&j, NULL);
+    json_str(&j, "sessao", s->id);
+    json_int(&j, "tempo", config_tempo_de(s->dif));
+    json_int(&j, "dificuldade", s->dif);
+    json_int(&j, "tentativas", s->u.sqi.tentativas);
+    json_bool(&j, "mostraBloqueador", sq_mostra_bloqueador(s->dif));
+    escrever_catalogo_sql(&j);
+    json_fecha_obj(&j);
+    pthread_mutex_unlock(&g_trava);
+    enviar_json(r, &j, 200);
+}
+
+static void rota_sq_invasor_acao(const Requisicao *req, Resposta *r) {
+    char id[40] = "";
+    long long tecnica = -2;
+    json_ler_str(req->corpo, "sessao", id, sizeof(id));
+    json_ler_int(req->corpo, "tecnica", &tecnica);
+
+    pthread_mutex_lock(&g_trava);
+    Sessao *s = sessao_achar(id, S_SQ_INV);
+    if (!s || s->u.sqi.fim) { pthread_mutex_unlock(&g_trava); erro(r, 404, "sessao"); return; }
+    if (tecnica < -1 || tecnica >= SQ_T_TOTAL) { pthread_mutex_unlock(&g_trava); erro(r, 400, "tecnica"); return; }
+    SqlInvasor *q = &s->u.sqi;
+    int esgotou = 0;
+    json_ler_bool(req->corpo, "tempoEsgotado", &esgotou);   /* cronometro da interface zerou */
+    SqlAcao a = sq_invasor_agir(q, (int)tecnica, esgotou || atrasado(s));
+    if (!q->fim) definir_prazo(s);
+    else registrar(s, MODO_INVASOR, ATQ_SQL_INJECTION, q->venceu, q->tentativas);
+
+    static const char *const RES[] = { "sucesso", "bloqueado", "recon", "tempo", "invalido" };
+    Json j;
+    json_iniciar(&j);
+    json_abre_obj(&j, NULL);
+    json_str(&j, "resultado", RES[a.resultado]);
+    json_int(&j, "tecnica", a.tecnica);
+    json_int(&j, "defesa", a.defesa);
+    json_int(&j, "tentativas", q->tentativas);
+    json_abre_arr(&j, "reveladas");
+    for (int d = 0; d < SQ_D_TOTAL; d++) if (q->reveladas[d] || (q->fim && q->defesas[d])) json_int(&j, NULL, d);
+    json_fecha_arr(&j);
+    if (q->fim) {
+        json_abre_arr(&j, "defesasBot");
+        for (int d = 0; d < SQ_D_TOTAL; d++) if (q->defesas[d]) json_int(&j, NULL, d);
+        json_fecha_arr(&j);
+    }
+    escrever_fim(&j, q->fim, q->venceu);
+    json_fecha_obj(&j);
+    pthread_mutex_unlock(&g_trava);
+    enviar_json(r, &j, 200);
+}
+
+/* --------------------------------- DOS --------------------------------- */
+
+static void escrever_onda(Json *j, const DosOnda *o) {
+    json_abre_obj(j, "onda");
+    json_abre_arr(j, "ticks");
+    for (int k = 0; k < DS_TICKS_ONDA; k++) {
+        json_abre_obj(j, NULL);
+        json_num(j, "carga", o->ticks[k].carga);
+        json_num(j, "capacidade", o->ticks[k].capacidade);
+        json_num(j, "disp", o->ticks[k].disponibilidade);
+        json_fecha_obj(j);
+    }
+    json_fecha_arr(j);
+    json_abre_arr(j, "ataque");
+    for (int v = 0; v < DS_V_TOTAL; v++) json_num(j, NULL, o->ataque[v]);
+    json_fecha_arr(j);
+    json_abre_arr(j, "defesas");
+    for (int d = 0; d < DS_D_TOTAL; d++) if (o->defesas[d]) json_int(j, NULL, d);
+    json_fecha_arr(j);
+    json_num(j, "disp", o->disponibilidadeOnda);
+    json_fecha_obj(j);
+}
+
+static void escrever_intel_dos(Json *j, const DosJogo *g) {
+    int nivel = ds_nivel_intel(g->dif);
+    json_abre_obj(j, "intel");
+    json_int(j, "nivel", nivel);
+    if (nivel == 0) {
+        json_abre_arr(j, "ataque");
+        for (int v = 0; v < DS_V_TOTAL; v++) json_num(j, NULL, g->proximoAtaque[v]);
+        json_fecha_arr(j);
+    } else if (nivel == 1) {
+        json_int(j, "principal", ds_vetor_principal(g));
+    }
+    json_fecha_obj(j);
+}
+
+static void escrever_jogo_dos(Json *j, const DosJogo *g) {
+    json_int(j, "ondaAtual", g->onda);
+    json_int(j, "totalOndas", DS_TOTAL_ONDAS);
+    json_num(j, "media", g->ondasJogadas ? g->somaDisp / g->ondasJogadas : 1.0);
+}
+
+static void rota_ds_iniciar(const Requisicao *req, Resposta *r, int invasor) {
+    char usuario[64] = "";
+    json_ler_str(req->corpo, "usuario", usuario, sizeof(usuario));
+    pthread_mutex_lock(&g_trava);
+    Sessao *s = sessao_nova(invasor ? S_DS_INV : S_DS_VIT, usuario);
+    ds_iniciar(&s->u.ds, s->dif, invasor);
+    definir_prazo(s);
+    Json j;
+    json_iniciar(&j);
+    json_abre_obj(&j, NULL);
+    json_str(&j, "sessao", s->id);
+    json_int(&j, "tempo", config_tempo_de(s->dif));
+    json_int(&j, "dificuldade", s->dif);
+    json_int(&j, "orcamento", ds_orcamento(s->dif));
+    json_int(&j, "pontos", DS_PONTOS_INVASOR);
+    json_num(&j, "metaVitima", ds_meta_vitima());
+    json_num(&j, "metaInvasor", ds_meta_invasor());
+    json_abre_arr(&j, "custos");
+    for (int d = 0; d < DS_D_TOTAL; d++) json_int(&j, NULL, ds_custo((DosDefesa)d));
+    json_fecha_arr(&j);
+    escrever_jogo_dos(&j, &s->u.ds);
+    if (!invasor) escrever_intel_dos(&j, &s->u.ds);
+    json_fecha_obj(&j);
+    pthread_mutex_unlock(&g_trava);
+    enviar_json(r, &j, 200);
+}
+
+static void rota_ds_onda(const Requisicao *req, Resposta *r, int invasor) {
+    char id[40] = "";
+    int lista[DS_D_TOTAL + 3];
+    json_ler_str(req->corpo, "sessao", id, sizeof(id));
+    int n = json_ler_arr_int(req->corpo, invasor ? "alocacao" : "defesas", lista, DS_D_TOTAL + 3);
+    if (n < 0) n = 0;
+
+    pthread_mutex_lock(&g_trava);
+    Sessao *s = sessao_achar(id, invasor ? S_DS_INV : S_DS_VIT);
+    if (!s || s->u.ds.fim) { pthread_mutex_unlock(&g_trava); erro(r, 404, "sessao"); return; }
+    DosJogo *g = &s->u.ds;
+    int late = atrasado(s);
+    DosOnda o;
+    if (invasor) {
+        int aloc[DS_V_TOTAL] = {0};
+        for (int v = 0; v < DS_V_TOTAL && v < n; v++) aloc[v] = lista[v];
+        o = ds_invasor_onda(g, aloc, late);
+    } else {
+        o = ds_vitima_onda(g, lista, n, late);
+    }
+    double media = g->ondasJogadas ? g->somaDisp / g->ondasJogadas : 1.0;
+    if (!g->fim) definir_prazo(s);
+    else registrar(s, invasor ? MODO_INVASOR : MODO_VITIMA, ATQ_DOS, g->venceu, media);
+
+    Json j;
+    json_iniciar(&j);
+    json_abre_obj(&j, NULL);
+    json_bool(&j, "tempoEsgotado", late);
+    escrever_onda(&j, &o);
+    escrever_jogo_dos(&j, g);
+    if (!invasor && !g->fim) escrever_intel_dos(&j, g);
+    escrever_fim(&j, g->fim, g->venceu);
+    json_fecha_obj(&j);
+    pthread_mutex_unlock(&g_trava);
+    enviar_json(r, &j, 200);
+}
+
+/* --------------------------- ENGENHARIA SOCIAL --------------------------- */
+
+static const char *const MOTIVOS[] = {
+    "nao", "denunciou", "critico", "info", "errou", "sucesso", "bloqueado", "verificou", "recusou"
+};
+
+/* Codigo 2FA "do painel": muda a cada 30 s (so decorativo). */
+static int codigo_2fa(const Sessao *s) {
+    unsigned int janela = (unsigned int)(time(NULL) / 30);
+    unsigned int x = s->semente2fa ^ (janela * 2654435761u);
+    x ^= x >> 16; x *= 0x45d9f3bu; x ^= x >> 16;
+    return (int)(x % 1000000u);
+}
+
+static void escrever_contato(Json *j, const SeVitima *v, int c) {
+    char chave[64];
+    const char *nome = se_nome_contato(c);
+    int imp = se_vitima_e_impostor(v, c);
+    int passo = v->passo[c];
+    int total = se_vitima_total_passos(v, c);
+
+    json_abre_obj(j, NULL);
+    json_int(j, "id", c);
+    json_str(j, "nome", nome);
+    json_int(j, "passo", passo);
+    json_bool(j, "acabou", passo >= total);
+    json_bool(j, "denunciado", v->denunciado[c]);
+    json_int(j, "verificado", v->verificado[c]);
+    if (passo < total && !v->denunciado[c]) {
+        if (imp) snprintf(chave, sizeof(chave), "se.v.imp.%s.%d.%s", nome, passo, se_vitima_sutil(v) ? "s" : "o");
+        else if (passo == 0 && se_vitima_pista_falsa(v, c)) snprintf(chave, sizeof(chave), "se.v.gen.%s.0.u", nome);
+        else snprintf(chave, sizeof(chave), "se.v.gen.%s.%d", nome, passo);
+        json_str(j, "mensagem", chave);
+        json_abre_arr(j, "opcoes");
+        for (int k = 0; k < SE_OPCOES; k++) {
+            int slot = v->ordem[c][k];
+            snprintf(chave, sizeof(chave), "se.v.%s.%s.%d.op%d", imp ? "imp" : "gen", nome, passo, slot);
+            json_abre_obj(j, NULL);
+            json_int(j, "slot", slot);
+            json_str(j, "chave", chave);
+            json_fecha_obj(j);
+        }
+        json_fecha_arr(j);
+    } else {
+        json_null(j, "mensagem");
+    }
+    json_fecha_obj(j);
+}
+
+static void escrever_se_vitima(Json *j, const SeVitima *v) {
+    json_int(j, "verificacoes", v->verificacoes);
+    json_int(j, "vidas", v->vidas);
+    json_int(j, "vazamentos", v->vazamentosInfo);
+    json_abre_arr(j, "contatos");
+    for (int c = 0; c < SE_C_TOTAL; c++) escrever_contato(j, v, c);
+    json_fecha_arr(j);
+    if (v->fim) {
+        json_str(j, "motivo", MOTIVOS[v->motivo]);
+        json_int(j, "impostor", v->impostor);
+    }
+}
+
+static void rota_se_vitima_iniciar(const Requisicao *req, Resposta *r) {
+    char usuario[64] = "";
+    json_ler_str(req->corpo, "usuario", usuario, sizeof(usuario));
+    pthread_mutex_lock(&g_trava);
+    Sessao *s = sessao_nova(S_SE_VIT, usuario);
+    se_vitima_iniciar(&s->u.sev, s->dif);
+    Json j;
+    json_iniciar(&j);
+    json_abre_obj(&j, NULL);
+    json_str(&j, "sessao", s->id);
+    json_int(&j, "nivel", s->dif);
+    json_int(&j, "codigo2fa", codigo_2fa(s));
+    escrever_se_vitima(&j, &s->u.sev);
+    json_bool(&j, "fim", 0);
+    json_fecha_obj(&j);
+    pthread_mutex_unlock(&g_trava);
+    enviar_json(r, &j, 200);
+}
+
+static void rota_se_vitima_acao(const Requisicao *req, Resposta *r, const char *acao) {
+    char id[40] = "";
+    long long contato = -1, slot = -1;
+    json_ler_str(req->corpo, "sessao", id, sizeof(id));
+    json_ler_int(req->corpo, "contato", &contato);
+    json_ler_int(req->corpo, "slot", &slot);
+    if (contato < 0 || contato >= SE_C_TOTAL) { erro(r, 400, "contato"); return; }
+
+    pthread_mutex_lock(&g_trava);
+    Sessao *s = sessao_achar(id, S_SE_VIT);
+    if (!s) { pthread_mutex_unlock(&g_trava); erro(r, 404, "sessao"); return; }
+    SeVitima *v = &s->u.sev;
+    int c = (int)contato;
+    const char *nome = se_nome_contato(c);
+
+    Json j;
+    json_iniciar(&j);
+    json_abre_obj(&j, NULL);
+
+    if (strcmp(acao, "responder") == 0) {
+        int passoAntes = v->passo[c];
+        SeRespostaVitima rv;
+        if (!se_vitima_responder(v, c, (int)slot, &rv)) {
+            pthread_mutex_unlock(&g_trava); json_liberar(&j); erro(r, 409, "invalido"); return;
+        }
+        char chave[64] = "";
+        int imp = se_vitima_e_impostor(v, c);
+        snprintf(chave, sizeof(chave), "se.v.%s.%s.%d.op%d", imp ? "imp" : "gen", nome, passoAntes, (int)slot);
+        json_str(&j, "enviada", chave);
+        chave[0] = '\0';
+        switch (rv.tipoResposta) {
+            case SE_R_NORMAL:      snprintf(chave, sizeof(chave), "se.v.gen.%s.%d.r", nome, passoAntes); break;
+            case SE_R_PERGUNTA_OK: snprintf(chave, sizeof(chave), imp ? "se.v.imp.%s.r.responde" : "se.v.gen.%s.r.pergunta", nome); break;
+            case SE_R_DESVIA:      snprintf(chave, sizeof(chave), "se.v.imp.%s.r.desvia", nome); break;
+            case SE_R_PRESSIONA:   snprintf(chave, sizeof(chave), "se.v.imp.%s.r.pressiona", nome); break;
+            case SE_R_OBRIGADO:    snprintf(chave, sizeof(chave), "se.v.imp.%s.r.obrigado", nome); break;
+            default: break;
+        }
+        if (chave[0]) json_str(&j, "resposta", chave); else json_null(&j, "resposta");
+        static const char *const EF[] = { "ok", "pergunta", "recusa", "vaza_info", "vaza_critico" };
+        json_str(&j, "efeito", EF[rv.efeito]);
+    } else if (strcmp(acao, "verificar") == 0) {
+        int res = se_vitima_verificar(v, c);
+        if (!res) { pthread_mutex_unlock(&g_trava); json_liberar(&j); erro(r, 409, "sem_verificacao"); return; }
+        json_str(&j, "verificacao", res == 2 ? "impostor" : "verdadeiro");
+    } else { /* denunciar */
+        int res = se_vitima_denunciar(v, c);
+        if (res < 0) { pthread_mutex_unlock(&g_trava); json_liberar(&j); erro(r, 409, "invalido"); return; }
+        json_bool(&j, "acertou", res == 1);
+    }
+
+    json_int(&j, "contato", c);
+    json_int(&j, "codigo2fa", codigo_2fa(s));
+    escrever_se_vitima(&j, v);
+    if (v->fim) registrar(s, MODO_VITIMA, ATQ_ENG_SOCIAL, v->venceu, v->vazamentosInfo);
+    escrever_fim(&j, v->fim, v->venceu);
+    json_fecha_obj(&j);
+    pthread_mutex_unlock(&g_trava);
+    enviar_json(r, &j, 200);
+}
+
+static void rota_se_codigo(const Requisicao *req, Resposta *r) {
+    char id[40] = "";
+    http_parametro(req->consulta, "sessao", id, sizeof(id));
+    pthread_mutex_lock(&g_trava);
+    Sessao *s = sessao_achar(id, S_SE_VIT);
+    if (!s) { pthread_mutex_unlock(&g_trava); erro(r, 404, "sessao"); return; }
+    Json j;
+    json_iniciar(&j);
+    json_abre_obj(&j, NULL);
+    json_int(&j, "codigo2fa", codigo_2fa(s));
+    json_int(&j, "segundos", 30 - (int)(time(NULL) % 30));
+    json_fecha_obj(&j);
+    pthread_mutex_unlock(&g_trava);
+    enviar_json(r, &j, 200);
+}
+
+static void escrever_opcoes_invasor(Json *j, const SeInvasor *s) {
+    char chave[64];
+    json_int(j, "passo", s->passo);
+    json_int(j, "totalPassos", SE_PASSOS_INVASOR);
+    json_num(j, "suspeita", s->suspeita);
+    if (!s->fim) {
+        json_abre_arr(j, "opcoes");
+        for (int k = 0; k < SE_OPCOES; k++) {
+            int slot = s->ordem[k];
+            snprintf(chave, sizeof(chave), "se.i.%s.%d.op%d", se_nome_persona(s->persona), s->passo, slot);
+            json_abre_obj(j, NULL);
+            json_int(j, "slot", slot);
+            json_str(j, "chave", chave);
+            json_fecha_obj(j);
+        }
+        json_fecha_arr(j);
+    }
+}
+
+static void rota_se_invasor_iniciar(const Requisicao *req, Resposta *r) {
+    char usuario[64] = "";
+    long long persona = 0;
+    json_ler_str(req->corpo, "usuario", usuario, sizeof(usuario));
+    json_ler_int(req->corpo, "persona", &persona);
+    if (persona < 0 || persona >= SE_P_TOTAL) persona = 0;
+    pthread_mutex_lock(&g_trava);
+    Sessao *s = sessao_nova(S_SE_INV, usuario);
+    se_invasor_iniciar(&s->u.sei, s->dif, (int)persona);
+    Json j;
+    json_iniciar(&j);
+    json_abre_obj(&j, NULL);
+    json_str(&j, "sessao", s->id);
+    json_int(&j, "nivel", s->dif);
+    json_str(&j, "persona", se_nome_persona((int)persona));
+    json_num(&j, "limiteDesconfianca", se_invasor_limite_desconfianca());
+    escrever_opcoes_invasor(&j, &s->u.sei);
+    json_bool(&j, "fim", 0);
+    json_fecha_obj(&j);
+    pthread_mutex_unlock(&g_trava);
+    enviar_json(r, &j, 200);
+}
+
+static void rota_se_invasor_responder(const Requisicao *req, Resposta *r) {
+    char id[40] = "";
+    long long slot = -1;
+    json_ler_str(req->corpo, "sessao", id, sizeof(id));
+    json_ler_int(req->corpo, "slot", &slot);
+
+    pthread_mutex_lock(&g_trava);
+    Sessao *s = sessao_achar(id, S_SE_INV);
+    if (!s) { pthread_mutex_unlock(&g_trava); erro(r, 404, "sessao"); return; }
+    SeInvasor *q = &s->u.sei;
+    int passoAntes = q->passo;
+    SeRespostaInvasor ri;
+    if (!se_invasor_responder(q, (int)slot, &ri)) { pthread_mutex_unlock(&g_trava); erro(r, 409, "invalido"); return; }
+
+    char chave[64];
+    const char *persona = se_nome_persona(q->persona);
+    Json j;
+    json_iniciar(&j);
+    json_abre_obj(&j, NULL);
+    snprintf(chave, sizeof(chave), "se.i.%s.%d.op%d", persona, passoAntes, (int)slot);
+    json_str(&j, "enviada", chave);
+    if (q->fim) snprintf(chave, sizeof(chave), "se.i.fim.%s", MOTIVOS[q->motivo]);
+    else snprintf(chave, sizeof(chave), "se.i.%s.%d.%s", persona, passoAntes, ri.desconfiada ? "desconfia" : "calma");
+    json_str(&j, "resposta", chave);
+    json_bool(&j, "desconfiada", ri.desconfiada);
+    escrever_opcoes_invasor(&j, q);
+    if (q->fim) {
+        json_str(&j, "motivo", MOTIVOS[q->motivo]);
+        json_abre_arr(&j, "sinais");
+        for (int i = 0; i < SE_FL_TOTAL; i++) if (q->sinais & (1 << i)) json_str(&j, NULL, se_nome_sinal(i));
+        json_fecha_arr(&j);
+        registrar(s, MODO_INVASOR, ATQ_ENG_SOCIAL, q->venceu, q->suspeita);
+    }
+    escrever_fim(&j, q->fim, q->venceu);
+    json_fecha_obj(&j);
+    pthread_mutex_unlock(&g_trava);
+    enviar_json(r, &j, 200);
+}
+
+/* -------------------------------- roteador -------------------------------- */
+
+void api_iniciar(void) {
+    memset(g_sessoes, 0, sizeof(g_sessoes));
+}
+
+void api_tratar(const Requisicao *req, Resposta *r) {
+    const char *c = req->caminho;
+    int get = strcmp(req->metodo, "GET") == 0;
+    int post = strcmp(req->metodo, "POST") == 0;
+
+    if (get && !strcmp(c, "/api/estado")) rota_estado(r);
+    else if (get && !strcmp(c, "/api/placar")) rota_placar(r);
+    else if (post && !strcmp(c, "/api/config")) rota_config(req, r);
+
+    else if (post && !strcmp(c, "/api/fb/forca")) rota_fb_forca(req, r);
+    else if (post && !strcmp(c, "/api/fb/vitima/iniciar")) rota_fb_vitima_iniciar(req, r);
+    else if (post && !strcmp(c, "/api/fb/vitima/enviar")) rota_fb_vitima_enviar(req, r);
+    else if (post && !strcmp(c, "/api/fb/invasor/iniciar")) rota_fb_invasor_iniciar(req, r);
+    else if (post && !strcmp(c, "/api/fb/invasor/atacar")) rota_fb_invasor_atacar(req, r);
+
+    else if (post && !strcmp(c, "/api/sqli/vitima/iniciar")) rota_sq_vitima_iniciar(req, r);
+    else if (post && !strcmp(c, "/api/sqli/vitima/rodada")) rota_sq_vitima_rodada(req, r);
+    else if (post && !strcmp(c, "/api/sqli/invasor/iniciar")) rota_sq_invasor_iniciar(req, r);
+    else if (post && !strcmp(c, "/api/sqli/invasor/acao")) rota_sq_invasor_acao(req, r);
+
+    else if (post && !strcmp(c, "/api/dos/vitima/iniciar")) rota_ds_iniciar(req, r, 0);
+    else if (post && !strcmp(c, "/api/dos/vitima/onda")) rota_ds_onda(req, r, 0);
+    else if (post && !strcmp(c, "/api/dos/invasor/iniciar")) rota_ds_iniciar(req, r, 1);
+    else if (post && !strcmp(c, "/api/dos/invasor/onda")) rota_ds_onda(req, r, 1);
+
+    else if (post && !strcmp(c, "/api/se/vitima/iniciar")) rota_se_vitima_iniciar(req, r);
+    else if (post && !strcmp(c, "/api/se/vitima/responder")) rota_se_vitima_acao(req, r, "responder");
+    else if (post && !strcmp(c, "/api/se/vitima/verificar")) rota_se_vitima_acao(req, r, "verificar");
+    else if (post && !strcmp(c, "/api/se/vitima/denunciar")) rota_se_vitima_acao(req, r, "denunciar");
+    else if (get && !strcmp(c, "/api/se/vitima/codigo")) rota_se_codigo(req, r);
+    else if (post && !strcmp(c, "/api/se/invasor/iniciar")) rota_se_invasor_iniciar(req, r);
+    else if (post && !strcmp(c, "/api/se/invasor/responder")) rota_se_invasor_responder(req, r);
+
+    else erro(r, 404, "rota");
+}

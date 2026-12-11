@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="pt-BR" dir="ltr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CrackLab</title>
+  <link rel="icon" href="img/icone.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/app.css">
+  <script type="module" src="js/app.js"></script>
+</head>
+<body>
+  <a class="pular" href="#conteudo" data-t="nav.pular">Pular para o conteúdo</a>
+
+  <header class="topo">
+    <button class="marca" type="button" data-acao="inicio" aria-label="CrackLab">
+      <img src="img/icone.svg" alt="" width="34" height="34">
+      <span class="marca-nome">CrackLab</span>
+    </button>
+
+    <div class="cabo" role="img" aria-live="polite" id="cabo">
+      <span class="cabo-lado cabo-vitima"><span data-t="placar.vitima">Vítima</span> <b id="pontos-vitima">0</b></span>
+      <div class="cabo-barra" aria-hidden="true"><span class="cabo-verde" id="cabo-verde"></span><span class="cabo-no" id="cabo-no"></span></div>
+      <span class="cabo-lado cabo-invasor"><b id="pontos-invasor">0</b> <span data-t="placar.invasor">Invasor</span></span>
+    </div>
+
+    <nav class="nav" aria-label="Menu">
+      <button type="button" data-acao="placar" data-t="nav.placar">Placar</button>
+      <button type="button" data-acao="config" data-t="nav.config">Configurações</button>
+    </nav>
+  </header>
+
+  <main id="conteudo" tabindex="-1"></main>
+
+  <div class="aviso-erro" id="aviso-erro" role="alert" hidden></div>
+</body>
+</html>
