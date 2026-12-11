@@ -37,7 +37,7 @@ function resultado(venceu, texto) {
 
 async function vitima(ctx) {
   const { main } = ctx;
-  let s = await api.post('/api/se/vitima/iniciar', { usuario: ctx.usuario });
+  let s = await api.post('/api/se/vitima/iniciar', { usuario: ctx.usuario, dificuldade: ctx.estado.dificuldade });
   const nivelBot = s.nivel;
   const sessao = s.sessao;
   const conversas = s.contatos.map(() => []);
@@ -217,7 +217,7 @@ async function vitima(ctx) {
   function terminar(r) {
     fim = true;
     clearInterval(timer2fa);
-    ctx.atualizarPlacar(r.placar);
+    ctx.registrarPartida(r.partida);
     const imp = contatos[r.impostor];
     const texto = t(`se.v.fim.${r.motivo}`, { c: nomeContato(imp) });
     colunaSite.prepend(resultado(r.venceu, texto),
@@ -255,7 +255,7 @@ async function invasor(ctx) {
     el('p', { class: 'nota' }, t('se.i.nota')));
 
   async function comecar(indice) {
-    const s0 = await api.post('/api/se/invasor/iniciar', { usuario: ctx.usuario, persona: indice });
+    const s0 = await api.post('/api/se/invasor/iniciar', { usuario: ctx.usuario, dificuldade: ctx.estado.dificuldade, persona: indice });
     limpar(main);
     let s = s0;
     const persona = s0.persona;
@@ -319,7 +319,7 @@ async function invasor(ctx) {
     }
 
     function terminar(r) {
-      ctx.atualizarPlacar(r.placar);
+      ctx.registrarPartida(r.partida);
       const sinais = r.sinais || [];
       coluna.prepend(resultado(r.venceu, t(`se.i.fim.texto.${r.motivo}`)),
         el('section', { class: 'bloco' },

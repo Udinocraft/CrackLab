@@ -28,6 +28,7 @@
   "fim.vitoria": "Ganhou",
   "fim.derrota": "Perdeu",
   "erro.servidor": "Não foi possível contactar o servidor do CrackLab. Verifique se o programa cracklab está a correr e recarregue a página.",
+  "erro.acordando": "A ligar o servidor… isto pode demorar até um minuto.",
   "erro.geral": "Algo correu mal nesta ação. Tente novamente.",
   "fb.cl.min": "minúsculas",
   "fb.pd.digitos": "só algarismos",

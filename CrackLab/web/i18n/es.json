@@ -2,6 +2,7 @@
   "_base": "es-419",
   "modo.se.vitima": "Alguien se hace pasar por un familiar o amigo en tu móvil. Descubre quién.",
   "erro.servidor": "No se ha podido conectar con el servidor de CrackLab. Comprueba que el programa cracklab esté en marcha y recarga la página.",
+  "erro.acordando": "Arrancando el servidor… esto puede tardar hasta un minuto.",
   "fim.vitoria": "Has ganado",
   "fim.derrota": "Has perdido",
   "fb.v.tempo": "Se ha acabado el tiempo antes de que guardaras una contraseña.",

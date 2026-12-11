@@ -4,14 +4,14 @@
 /*
  * Placar.h
  * ---------------------------------------------------------
- * Placar e historico de partidas, salvo em
- * "cracklab_historico.txt" (uma linha por partida).
+ * Registro das partidas em "cracklab_historico.txt" (uma linha
+ * por partida), usado so quando o servidor roda no proprio
+ * computador. O placar mostrado na interface (pontos de cada
+ * lado, vitorias, sequencias) e calculado no navegador.
  * Cada partida tem um lado vencedor:
  *   - defesa resistiu -> ponto da VITIMA
  *   - ataque venceu   -> ponto do INVASOR
- * e conta tambem vitorias/derrotas do proprio jogador.
- * Funcoes seguras para varias threads (o servidor HTTP atende
- * cada requisicao numa thread).
+ * Seguro para varias threads.
  * ---------------------------------------------------------
  */
 
@@ -36,20 +36,8 @@ typedef struct {
     char usuario[64];
 } Partida;
 
-typedef struct {
-    int pontosVitima, pontosInvasor;
-    int vitorias, derrotas;
-    int sequenciaAtual;          /* >0 vitorias seguidas, <0 derrotas seguidas */
-    int melhorSequencia;
-    int total;
-} ResumoPlacar;
-
-void placar_carregar(void);
+/* Acrescenta a partida ao arquivo (so no modo local). O placar que
+   aparece na tela fica no navegador de cada jogador. */
 void placar_registrar(const Partida *p);
-ResumoPlacar placar_resumo(void);
-
-/* Copia as 'max' partidas mais recentes (mais nova primeiro).
-   Devolve quantas copiou. */
-int placar_ultimas(Partida *saida, int max);
 
 #endif /* PLACAR_H */

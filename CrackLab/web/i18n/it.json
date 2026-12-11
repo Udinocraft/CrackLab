@@ -72,6 +72,7 @@
   "fim.menu": "Scegli un altro attacco",
   "erro.titulo": "Server spento",
   "erro.servidor": "Impossibile contattare il server di CrackLab. Controlla che il programma cracklab sia in esecuzione e ricarica la pagina.",
+  "erro.acordando": "Avvio del server… può richiedere fino a un minuto.",
   "erro.geral": "Questa azione non è riuscita. Riprova.",
   "tempo.menos1s": "meno di 1 secondo",
   "tempo.s": "{n} secondi",

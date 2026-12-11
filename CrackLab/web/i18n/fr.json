@@ -72,6 +72,7 @@
   "fim.menu": "Choisir une autre attaque",
   "erro.titulo": "Serveur arrêté",
   "erro.servidor": "Impossible de joindre le serveur CrackLab. Vérifiez que le programme cracklab tourne et rechargez la page.",
+  "erro.acordando": "Démarrage du serveur… cela peut prendre jusqu’à une minute.",
   "erro.geral": "Cette action a échoué. Réessayez.",
   "tempo.menos1s": "moins d'une seconde",
   "tempo.s": "{n} secondes",

@@ -139,7 +139,7 @@ async function vitima(ctx) {
 
   async function comecar() {
     const nome = usuario.value.trim() || t('fb.v.usuario.padrao');
-    const sessao = await api.post('/api/fb/vitima/iniciar', { usuario: nome });
+    const sessao = await api.post('/api/fb/vitima/iniciar', { usuario: nome, dificuldade: ctx.estado.dificuldade });
     limpar(coluna);
 
     const senha = el('input', { type: 'password', id: 'fb-senha', class: 'senha-campo', maxlength: '128', autocomplete: 'off', spellcheck: 'false' });
@@ -187,7 +187,7 @@ async function vitima(ctx) {
           const valor = senha.value;
           const id = ++ultimaConsulta;
           if (!valor) { medidor.style.width = '0'; rotuloForca.textContent = ''; limpar(tags); return; }
-          const r = await api.post('/api/fb/forca', { senha: valor }).catch(() => null);
+          const r = await api.post('/api/fb/forca', { senha: valor, dificuldade: ctx.estado.dificuldade }).catch(() => null);
           if (!r || r.oculto || id !== ultimaConsulta || enviado) return;
           const a = r.analise;
           medidor.className = `forca-${a.classificacao}`;
@@ -210,7 +210,7 @@ async function vitima(ctx) {
       const valor = acabouTempo ? '' : senha.value;
       senha.value = '';
       const r = await api.post('/api/fb/vitima/enviar', { sessao: sessao.sessao, senha: valor });
-      ctx.atualizarPlacar(r.placar);
+      ctx.registrarPartida(r.partida);
       await mostrarResultadoVitima(r);
     }
   }
@@ -266,7 +266,7 @@ async function invasor(ctx) {
   ctx.definirLimpeza(() => relogio && relogio.parar());
 
   async function comecar() {
-    const s = await api.post('/api/fb/invasor/iniciar', { usuario: ctx.usuario });
+    const s = await api.post('/api/fb/invasor/iniciar', { usuario: ctx.usuario, dificuldade: ctx.estado.dificuldade });
     limpar(coluna);
     limpar(lateral);
 
@@ -347,7 +347,7 @@ async function invasor(ctx) {
       relogio.parar();
       botao.disabled = true;
       const r = await api.post('/api/fb/invasor/atacar', { sessao: s.sessao, ...plano() });
-      ctx.atualizarPlacar(r.placar);
+      ctx.registrarPartida(r.partida);
       limpar(coluna);
       await animarAtaque(coluna, r.simulacao, r.log10Espaco);
 

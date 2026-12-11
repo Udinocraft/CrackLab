@@ -1,0 +1,11 @@
+# Blueprint do Render: sobe o servidor em C do CrackLab como Web Service
+# (Docker, plano gratis). A interface fica na Vercel e chama /api/* daqui.
+services:
+  - type: web
+    name: cracklab-api
+    runtime: docker
+    plan: free
+    dockerContext: ./CrackLab
+    dockerfilePath: ./CrackLab/Dockerfile
+    healthCheckPath: /api/estado
+    autoDeploy: true

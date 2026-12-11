@@ -27,6 +27,7 @@
 static char g_pastaWeb[1024];
 static TratadorApi g_api;
 static int g_porta;
+static int g_soLocal = 1;   /* escutando so em 127.0.0.1: confere o Host */
 static volatile int g_conexoesAtivas = 0;
 static pthread_mutex_t g_travaConexoes = PTHREAD_MUTEX_INITIALIZER;
 
@@ -187,10 +188,13 @@ static int cabecalho(const char *cab, const char *nome, char *saida, size_t tam)
 }
 
 /* Protege a API contra outros sites abertos no navegador:
-   - Host precisa ser localhost/127.0.0.1 (contra DNS rebinding);
+   - Host precisa ser localhost/127.0.0.1 (contra DNS rebinding).
+     So vale no modo local; no modo publico (--host 0.0.0.0) o
+     servidor ja e acessivel pela internet de proposito;
    - POST precisa ser application/json (forca preflight CORS, que
      este servidor nunca aprova). */
 static int host_permitido(const char *cab) {
+    if (!g_soLocal) return 1; /* modo publico: o proxy (Vercel/Render) entrega o Host do dominio */
     char host[128];
     if (!cabecalho(cab, "Host", host, sizeof(host))) return 0;
     char esperado1[64], esperado2[64];
@@ -291,6 +295,7 @@ int http_servir(const char *host, int porta, const char *pastaWeb, TratadorApi a
     snprintf(g_pastaWeb, sizeof(g_pastaWeb), "%s", pastaWeb);
     g_api = api;
     g_porta = porta;
+    g_soLocal = strcmp(host, "127.0.0.1") == 0;
     signal(SIGPIPE, SIG_IGN);
 
     int s = socket(AF_INET, SOCK_STREAM, 0);

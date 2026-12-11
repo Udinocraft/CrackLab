@@ -72,6 +72,7 @@
   "fim.menu": "Andere aanval kiezen",
   "erro.titulo": "Server uit",
   "erro.servidor": "Kan de CrackLab-server niet bereiken. Controleer of het programma cracklab draait en laad de pagina opnieuw.",
+  "erro.acordando": "De server wordt gestart… dit kan tot een minuut duren.",
   "erro.geral": "Deze actie is mislukt. Probeer het opnieuw.",
   "tempo.menos1s": "minder dan 1 seconde",
   "tempo.s": "{n} seconden",

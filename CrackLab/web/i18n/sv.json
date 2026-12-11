@@ -72,6 +72,7 @@
   "fim.menu": "Välj en annan attack",
   "erro.titulo": "Servern är avstängd",
   "erro.servidor": "Kunde inte nå CrackLab-servern. Kontrollera att programmet cracklab körs och ladda om sidan.",
+  "erro.acordando": "Servern startar… det kan ta upp till en minut.",
   "erro.geral": "Åtgärden misslyckades. Försök igen.",
   "tempo.menos1s": "mindre än 1 sekund",
   "tempo.s": "{n} sekunder",

@@ -72,6 +72,7 @@
   "fim.menu": "Escolher outro ataque",
   "erro.titulo": "Servidor desligado",
   "erro.servidor": "Não foi possível falar com o servidor do CrackLab. Verifique se o programa cracklab está rodando e recarregue a página.",
+  "erro.acordando": "Ligando o servidor… isso pode levar até um minuto.",
   "erro.geral": "Algo deu errado nessa ação. Tente de novo.",
   "tempo.menos1s": "menos de 1 segundo",
   "tempo.s": "{n} segundos",

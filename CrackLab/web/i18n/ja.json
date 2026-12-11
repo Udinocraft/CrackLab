@@ -72,6 +72,7 @@
   "fim.menu": "別の攻撃を選ぶ",
   "erro.titulo": "サーバーに接続できません",
   "erro.servidor": "CrackLab サーバーに接続できませんでした。cracklab プログラムが起動しているか確認し、ページを再読み込みしてください。",
+  "erro.acordando": "サーバーを起動しています…最大で1分ほどかかることがあります。",
   "erro.geral": "操作に失敗しました。もう一度お試しください。",
   "tempo.menos1s": "1 秒未満",
   "tempo.s": "{n} 秒",
