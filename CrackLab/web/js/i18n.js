@@ -1,0 +1,102 @@
+// Idiomas do CrackLab. Cada arquivo em i18n/ e um JSON plano chave -> texto.
+// Um arquivo pode declarar "_base" (ex.: pt-PT usa pt-BR como base) e so
+// sobrescrever o que muda. Tudo que faltar cai no ingles (en-US).
+
+export const IDIOMAS = [
+  { codigo: 'pt-BR', nome: 'Português (Brasil)' },
+  { codigo: 'pt-PT', nome: 'Português (Portugal)' },
+  { codigo: 'en-US', nome: 'English (US)' },
+  { codigo: 'en-GB', nome: 'English (UK)' },
+  { codigo: 'es', nome: 'Español (España)' },
+  { codigo: 'es-419', nome: 'Español (Latinoamérica)' },
+  { codigo: 'zh', nome: '中文 (普通话)' },
+  { codigo: 'fr', nome: 'Français' },
+  { codigo: 'it', nome: 'Italiano' },
+  { codigo: 'de', nome: 'Deutsch' },
+  { codigo: 'ja', nome: '日本語' },
+  { codigo: 'ko', nome: '한국어' },
+  { codigo: 'ru', nome: 'Русский' },
+  { codigo: 'nl', nome: 'Nederlands' },
+  { codigo: 'sv', nome: 'Svenska' },
+  { codigo: 'ar', nome: 'العربية', rtl: true },
+];
+
+let dicionario = {};
+let atual = 'pt-BR';
+const cache = new Map();
+
+async function baixar(codigo) {
+  if (cache.has(codigo)) return cache.get(codigo);
+  const resp = await fetch(`i18n/${codigo}.json`, { cache: 'no-cache' });
+  if (!resp.ok) throw new Error(`idioma ${codigo}`);
+  const json = await resp.json();
+  cache.set(codigo, json);
+  return json;
+}
+
+export async function carregarIdioma(codigo) {
+  if (!IDIOMAS.some((i) => i.codigo === codigo)) codigo = 'pt-BR';
+  const cadeia = [];
+  let c = codigo;
+  while (c && !cadeia.includes(c)) {
+    const json = await baixar(c);
+    cadeia.push(c);
+    c = json._base;
+  }
+  const base = cadeia.includes('en-US') ? {} : await baixar('en-US');
+  dicionario = Object.assign({}, base);
+  for (const cod of cadeia.slice().reverse()) Object.assign(dicionario, cache.get(cod));
+  atual = codigo;
+
+  const info = IDIOMAS.find((i) => i.codigo === codigo);
+  document.documentElement.lang = codigo.split('-')[0] === 'zh' ? 'zh' : codigo;
+  document.documentElement.dir = info && info.rtl ? 'rtl' : 'ltr';
+  return codigo;
+}
+
+export function idiomaAtual() { return atual; }
+
+// t('chave', {n: 3}) -> substitui {n}
+export function t(chave, params) {
+  let s = dicionario[chave];
+  if (s === undefined) s = chave;
+  if (params) s = s.replace(/\{(\w+)\}/g, (m, k) => (params[k] !== undefined ? params[k] : m));
+  return s;
+}
+
+export function existe(chave) { return dicionario[chave] !== undefined; }
+
+export function aplicarTextos(raiz = document) {
+  raiz.querySelectorAll('[data-t]').forEach((el) => { el.textContent = t(el.dataset.t); });
+}
+
+// ------------------------------ numeros ------------------------------
+
+const SOBRESCRITO = { '-': '⁻', 0: '⁰', 1: '¹', 2: '²', 3: '³', 4: '⁴', 5: '⁵', 6: '⁶', 7: '⁷', 8: '⁸', 9: '⁹' };
+
+export function fmtNum(n, casas = 0) {
+  return new Intl.NumberFormat(atual, { maximumFractionDigits: casas, minimumFractionDigits: 0 }).format(n);
+}
+
+// Numero gigante a partir do log10: "≈ 4,7 × 10²³"
+export function fmtPotencia(log10) {
+  if (!isFinite(log10)) return '∞';
+  if (log10 < 6) return fmtNum(Math.round(Math.pow(10, log10)));
+  const exp = Math.floor(log10);
+  const mant = Math.pow(10, log10 - exp);
+  const e = String(exp).split('').map((c) => SOBRESCRITO[c]).join('');
+  return `≈ ${fmtNum(mant, 1)} × 10${e}`;
+}
+
+export function fmtTempo(seg) {
+  if (!isFinite(seg) || seg >= 1e299) return t('tempo.eterno');
+  const MIN = 60, H = 3600, D = 86400, ANO = 365.25 * D;
+  if (seg < 1) return t('tempo.menos1s');
+  if (seg < MIN) return t('tempo.s', { n: fmtNum(seg, 0) });
+  if (seg < H) return t('tempo.min', { n: fmtNum(seg / MIN, 1) });
+  if (seg < D) return t('tempo.h', { n: fmtNum(seg / H, 1) });
+  if (seg < ANO) return t('tempo.d', { n: fmtNum(seg / D, 1) });
+  const anos = seg / ANO;
+  if (anos < 1e6) return t('tempo.anos', { n: fmtNum(anos, anos < 10 ? 1 : 0) });
+  return t('tempo.anos', { n: fmtPotencia(Math.log10(anos)) });
+}

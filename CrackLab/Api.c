@@ -195,6 +195,12 @@ static void escrever_estado(Json *j) {
     json_int(j, "prodM", ARGON2_PROD_M);
     json_num(j, "taxaLocal", fb_taxa_argon_local());
     json_num(j, "taxaShaLocal", fb_taxa_sha_local());
+    json_num(j, "multInvasor", fb_multiplicador_invasor());
+    json_num(j, "janelaInvasor", fb_janela_invasor());
+    json_num(j, "janelaVitima", FB_JANELA_SEGUNDOS);
+    json_abre_arr(j, "multVitima");
+    for (int d = 0; d < DIF_TOTAL; d++) json_num(j, NULL, fb_multiplicador_atacante((Dificuldade)d));
+    json_fecha_arr(j);
     json_fecha_obj(j);
     escrever_placar(j);
     json_fecha_obj(j);
@@ -563,7 +569,9 @@ static void rota_sq_invasor_acao(const Requisicao *req, Resposta *r) {
     if (!s || s->u.sqi.fim) { pthread_mutex_unlock(&g_trava); erro(r, 404, "sessao"); return; }
     if (tecnica < -1 || tecnica >= SQ_T_TOTAL) { pthread_mutex_unlock(&g_trava); erro(r, 400, "tecnica"); return; }
     SqlInvasor *q = &s->u.sqi;
-    SqlAcao a = sq_invasor_agir(q, (int)tecnica, atrasado(s));
+    int esgotou = 0;
+    json_ler_bool(req->corpo, "tempoEsgotado", &esgotou);   /* cronometro da interface zerou */
+    SqlAcao a = sq_invasor_agir(q, (int)tecnica, esgotou || atrasado(s));
     if (!q->fim) definir_prazo(s);
     else registrar(s, MODO_INVASOR, ATQ_SQL_INJECTION, q->venceu, q->tentativas);
 

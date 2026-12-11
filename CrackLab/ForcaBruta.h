@@ -98,6 +98,10 @@ typedef struct {
     SimulacaoForca sim;     /* tempo para chegar na senha (ou percorrer tudo) */
 } ResultadoPlano;
 
+/* Poder e janela do atacante do modo invasor (para estimativas na interface). */
+double fb_multiplicador_invasor(void);
+double fb_janela_invasor(void);
+
 ResultadoPlano fb_avaliar_plano(const PlanoAtaque *plano, const AnaliseSenha *alvo, Dificuldade d);
 
 #endif /* FORCABRUTA_H */

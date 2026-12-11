@@ -284,6 +284,9 @@ void fb_gerar_senha_bot(Dificuldade d, char *saida, size_t tam) {
 
 /* --------------------------- plano do invasor --------------------------- */
 
+double fb_multiplicador_invasor(void) { return MULTIPLICADOR_INVASOR; }
+double fb_janela_invasor(void) { return JANELA_INVASOR; }
+
 /* log10( soma de 10^t para t em termos[] ) sem estourar. */
 static double log10_soma(const double *termos, int n) {
     if (n <= 0) return -INFINITY;
