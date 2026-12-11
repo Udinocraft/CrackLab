@@ -11,14 +11,16 @@
 </p>
 
 <p align="center">
-  Educational Password Security & Brute-Force Simulation in C
+  Educational cybersecurity game: C back-end, web interface, Argon2id
 </p>
 
 <p align="center">
   <img src="https://img.shields.io/badge/Language-C-blue?style=flat-square&logo=c">
   <img src="https://img.shields.io/badge/Standard-C11-blue?style=flat-square">
-  <img src="https://img.shields.io/badge/Platform-Linux%20%7C%20POSIX-lightgrey?style=flat-square&logo=linux">
-  <img src="https://img.shields.io/badge/Hash-SHA--256-green?style=flat-square">
+  <img src="https://img.shields.io/badge/Platform-Linux%20%7C%20macOS%20%7C%20POSIX-lightgrey?style=flat-square&logo=linux">
+  <img src="https://img.shields.io/badge/Hash-Argon2id-green?style=flat-square">
+  <img src="https://img.shields.io/badge/Interface-Web-orange?style=flat-square&logo=html5">
+  <img src="https://img.shields.io/badge/Languages-16-blueviolet?style=flat-square">
   <img src="https://img.shields.io/badge/Project-Educational-brightgreen?style=flat-square">
 </p>
 
@@ -29,464 +31,276 @@
 ## 📑 Índice
 
 1. Sobre o projeto
-2. Objetivos
-3. Funcionalidades
-4. Como jogar
-5. Como o CrackLab funciona
-6. Arquitetura e estrutura do código
+2. Novidades da versão 3.0
+3. Objetivos
+4. Lados e modos de jogo
+5. Dificuldades
+6. Idiomas
 7. Capturas de tela
-8. Bibliotecas e tecnologias
-9. Instalação e execução
-10. Inspiração: THC-Hydra
-11. Desafios e evolução do desenvolvimento
-12. Próximas atualizações
-13. Segurança e limitações
-14. Documentação técnica
-15. Inteligência Artificial
-16. Créditos
+8. Instalação e execução
+9. Arquitetura
+10. Argon2id
+11. Segurança do próprio CrackLab
+12. Inspiração: THC-Hydra
+13. Desafios e evolução do desenvolvimento
+14. Próximas atualizações
+15. Limitações
+16. Documentação técnica
+17. Inteligência Artificial
+18. Créditos
 
 ---
 
 ## 🔐 Sobre o projeto
 
-O **CrackLab** é um projeto educacional de cibersegurança desenvolvido em linguagem C. Seu objetivo é explorar conceitos relacionados à segurança de senhas, autenticação, análise de resistência e simulações de ataques de força bruta.
+O **CrackLab** é um jogo educacional de cibersegurança. O back-end é escrito em C e roda um pequeno servidor local; a interface visual é uma página web aberta no navegador.
 
-A proposta é transformar conceitos teóricos de segurança da informação em uma experiência interativa, na qual o jogador pode assumir dois papéis:
+Em cada partida você escolhe um lado:
 
-- **Vítima:** cria uma senha e tenta resistir à simulação de força bruta.
-- **Cracker:** enfrenta uma senha gerada automaticamente pelo programa e tenta descobri-la.
+- **Vítima:** você defende seu site, seus dados e suas senhas contra o bot.
+- **Invasor:** você ataca o site do bot e descobre onde a defesa falha.
 
-O projeto funciona localmente, utilizando uma interface de terminal e sem estabelecer conexões com contas, servidores ou serviços externos.
+Os dois lados têm os mesmos quatro modos: **Força bruta**, **SQL injection**, **DoS** e **Engenharia social**.
 
-Ao longo do desenvolvimento, o CrackLab evoluiu de uma implementação inicial para uma arquitetura modular, incorporando sistemas de configuração, internacionalização, avaliação de senhas, pontuação, histórico, cores e uma implementação própria do algoritmo SHA-256.
+**Todo ataque no CrackLab é simulado.** Nenhum modo envia tráfego de rede, monta consultas SQL ou tenta quebrar senhas de verdade. Os modos usam modelos e estimativas para mostrar *por que* uma defesa funciona ou falha. Afinal, descobrir que sua senha é fraca dentro de um laboratório é bem melhor do que descobrir isso quando alguém já está dentro da sua conta.
 
-A ideia central é demonstrar como o comprimento, a variedade de caracteres, o espaço de busca e os algoritmos de hash influenciam os processos de simulação de descoberta de senhas.
+## ✨ Novidades da versão 3.0
 
-Afinal, descobrir que sua senha é fraca dentro de um laboratório é bem melhor do que descobrir isso quando alguém já está dentro da sua conta.
+| Antes (2.1) | Agora (3.0) |
+|---|---|
+| Interface de terminal | Interface web, ligada ao back-end em C por uma API JSON local |
+| SHA-256 para guardar a senha | **Argon2id** com salt aleatório (SHA-256 fica só como comparação) |
+| Um modo (força bruta) | Quatro modos: força bruta, SQL injection, DoS e engenharia social |
+| Vítima e Cracker | Vítima e Invasor, com os quatro modos em cada lado |
+| 14 idiomas | 16 idiomas: entraram **árabe** (com layout da direita para a esquerda) e **espanhol latino-americano** |
+| Menu numérico | Menu de configurações com dificuldade, idioma e nome do jogador |
+
+A interface de terminal (`Menu.c`, `Perfil.c`, `Bruteforce.c`, `Idioma.c`, `Cores.h`) foi substituída pela interface web. Ela continua disponível no histórico do Git.
 
 ## 🎯 Objetivos
 
-O desenvolvimento do CrackLab possui objetivos educacionais e técnicos.
-
 **Cibersegurança:**
 
-- Compreender os conceitos fundamentais de ataques de força bruta.
-- Explorar a importância de senhas longas e variadas.
-- Entender como o espaço de combinações influencia a descoberta de senhas.
-- Estudar conceitos de hashes e autenticação.
-- Conhecer o funcionamento do SHA-256.
-- Observar as diferenças entre uma simulação local e uma ferramenta real de auditoria.
-- Compreender as limitações de algoritmos de hash rápidos para armazenamento de senhas.
+- Entender por que comprimento e variedade tornam uma senha forte.
+- Ver na prática a diferença entre um hash rápido (SHA-256) e um hash lento e caro em memória (Argon2id).
+- Conhecer as técnicas de SQL injection e as defesas recomendadas pela OWASP.
+- Entender como ataques de negação de serviço derrubam um site e quais defesas ajudam.
+- Reconhecer os sinais de golpe em mensagens: número novo, pressa, autoridade, pedido de código.
 
 **Programação:**
 
-- Desenvolver habilidades práticas em linguagem C.
-- Trabalhar com funções, estruturas, ponteiros e manipulação de strings.
-- Aplicar conceitos de modularização utilizando arquivos `.c` e `.h`.
-- Implementar algoritmos e operações sobre dados binários.
-- Trabalhar com bibliotecas padrão e recursos POSIX.
-- Desenvolver sistemas de configuração e internacionalização.
-- Manipular arquivos para armazenamento persistente de informações.
-- Desenvolver raciocínio lógico e resolução de problemas.
+- Escrever um servidor HTTP em C com sockets POSIX e threads.
+- Separar regras do jogo (C) e apresentação (HTML, CSS e JavaScript).
+- Integrar uma biblioteca de criptografia de referência (Argon2).
+- Montar um sistema de tradução com 16 idiomas, incluindo um da direita para a esquerda.
 
-## ⚙️ Funcionalidades
+## 🎮 Lados e modos de jogo
 
-O CrackLab reúne diferentes funcionalidades em uma aplicação de terminal.
+| Modo | 🛡️ Vítima | 🎯 Invasor |
+|---|---|---|
+| 🔓 **Força bruta** | Crie uma senha antes do tempo acabar. Ela é guardada com Argon2id e o jogo estima quanto tempo um atacante levaria para encontrá-la. | O bot cria uma senha. Monte o plano de ataque (classes de caracteres e comprimentos): estreito demais pode não cobrir a senha; largo demais demora além da janela de ataque. |
+| 💉 **SQL injection** | Antes de cada rodada, compre defesas para o banco de dados (consultas parametrizadas, privilégio mínimo, WAF...). Seus dados precisam sobreviver a todas as rodadas. | O bot protegeu o site com defesas escondidas. Cada tentativa testa uma técnica; o reconhecimento revela uma defesa, mas gasta uma tentativa. |
+| 🌊 **DoS** | São 5 ondas de tráfego. Escolha defesas dentro do orçamento (CDN, cache, limite de requisições...) e mantenha a disponibilidade média em 75% ou mais. | Distribua pontos entre três vetores a cada onda. O bot reage ao que você fez na onda anterior. |
+| 💬 **Engenharia social** | Você tem o painel do seu site e um celular no canto da tela. Mãe, irmão, uma amiga e o suporte da hospedagem mandam mensagens; um deles é um impostor querendo dados do site. Responda escolhendo opções, ligue para o número que você já tinha salvo para conferir e denuncie quem for o impostor. | Os papéis se invertem: escolha um disfarce (primo, suporte, colega de trabalho) e tente conseguir o código de verificação da Marina sem levantar suspeita. No fim, o jogo mostra os sinais de alerta que você deixou. |
 
-| Funcionalidade | Descrição |
-|---|---|
-| 👤 Modo Vítima | Permite criar uma senha e testar sua resistência. |
-| 💻 Modo Cracker | Utiliza uma senha gerada automaticamente para a simulação. |
-| 🔓 Brute Force Engine | Motor responsável por testar combinações de caracteres. |
-| 🔑 Avaliação de senha | Analisa comprimento e variedade de caracteres. |
-| 🔐 SHA-256 | Implementação própria do algoritmo para gerar hashes utilizados na simulação. |
-| 🌍 Multilíngue | Disponibiliza 14 idiomas. |
-| 🎨 Sistema de cores | Utiliza cores ANSI para melhorar a identificação visual das informações. |
-| ⚙️ Dificuldade | Permite escolher entre quatro níveis. |
-| 🏆 Placar | Registra vitórias e derrotas e acompanha a pontuação. |
-| 📜 Histórico | Armazena partidas e permite consultar resultados anteriores. |
-| 🔁 Revanche | Permite iniciar outra partida sem reiniciar o programa. |
-| 📊 Estatísticas | Exibe tentativas realizadas e tempo gasto na simulação. |
-| 📖 Manual | Apresenta explicações sobre o funcionamento da ferramenta. |
+Depois de cada partida dá para jogar de novo, trocar de lado ou escolher outro ataque. O placar no topo funciona como um cabo de guerra entre Vítima e Invasor, e a tela **Placar** mostra vitórias, derrotas, sequências e as últimas partidas.
 
-### 🌍 Idiomas disponíveis
+## ⚙️ Dificuldades
 
-O sistema de internacionalização permite selecionar um dos 14 idiomas disponíveis:
+| Dificuldade | Tempo por decisão | Na engenharia social |
+|---|---:|---|
+| 🟢 Easy | 60 segundos | Bot iniciante |
+| 🟡 Ok | 30 segundos | Bot comum |
+| 🔴 Hard | 10 segundos | Bot esperto |
+| 🟣 Ultra Hard | 3 segundos | Bot especialista |
+
+- Em força bruta, SQL injection e DoS, a dificuldade define o tempo de cada decisão.
+- Em Hard e Ultra Hard, o medidor de força da senha some e as pistas diminuem.
+- **A engenharia social não tem cronômetro.** A dificuldade vira só o nível do bot: quanto mais alto, mais convincente o impostor (no lado Vítima) e mais desconfiada a Marina (no lado Invasor).
+
+## 🌍 Idiomas
 
 | Código | Idioma |
 |---|---|
-| 🇧🇷 PT-BR | Português Brasileiro |
-| 🇵🇹 PT-PT | Português Europeu |
-| 🇺🇸 EN-US | Inglês Americano |
-| 🇬🇧 EN-GB | Inglês Britânico |
-| 🇪🇸 ES | Espanhol |
-| 🇨🇳 ZH | Chinês |
-| 🇫🇷 FR | Francês |
-| 🇮🇹 IT | Italiano |
-| 🇩🇪 DE | Alemão |
-| 🇯🇵 JA | Japonês |
-| 🇰🇷 KO | Coreano |
-| 🇷🇺 RU | Russo |
-| 🇳🇱 NL | Holandês |
-| 🇸🇪 SV | Sueco |
-
-As mensagens do menu, das partidas, das avaliações e dos resultados são organizadas pelo módulo de idiomas.
-
-### 🎨 Sistema de cores
-
-O CrackLab possui um sistema de cores ANSI para melhorar a leitura e a organização visual do terminal.
-
-As cores são utilizadas para diferenciar informações, estados e mensagens da aplicação.
-
-Exemplos de identificação visual:
-
-- 🟢 Verde: informações relacionadas à Vítima.
-- 🔴 Vermelho: informações relacionadas ao Cracker.
-- 🔵 Ciano: menus e elementos neutros.
-- 🟡 Amarelo: avisos e informações importantes.
-
-O módulo `Cores.h` centraliza as definições de cores e disponibiliza a inicialização do suporte ANSI em ambientes Windows compatíveis.
-
-### ⚙️ Níveis de dificuldade
-
-O jogador pode escolher entre quatro dificuldades:
-
-| Dificuldade | Tempo disponível |
-|---|---:|
-| 🟢 Easy | 60 segundos |
-| 🟡 Ok | 30 segundos |
-| 🔴 Hard | 10 segundos |
-| 🟣 Ultra Hard | 3 segundos |
-
-O tempo selecionado é utilizado nas etapas de preparação das partidas, conforme o modo de jogo.
-
-### 🏆 Placar e histórico
-
-O CrackLab possui um sistema de pontuação que acompanha o desempenho das partidas.
-
-O placar apresenta:
-
-- Pontos da Vítima.
-- Pontos do Cracker.
-- Vitórias do jogador.
-- Derrotas do jogador.
-
-O histórico registra informações como:
-
-- Data e horário da partida.
-- Modo selecionado.
-- Dificuldade utilizada.
-- Resultado da partida.
-- Número de tentativas.
-- Tempo gasto na simulação.
-
-Os registros são armazenados localmente no arquivo `cracklab_historico.txt`.
-
-## 🎮 Como jogar
-
-Ao iniciar o CrackLab, o jogador encontra o menu principal com as opções de jogo, configurações e histórico.
-
-### Menu principal
-
-| Opção | Ação |
-|---|---|
-| 1 | Iniciar Modo Vítima |
-| 2 | Iniciar Modo Cracker |
-| 3 | Alterar dificuldade |
-| 4 | Alterar idioma |
-| 5 | Consultar histórico |
-| 6 | Sair |
-
-### 👤 Modo Vítima
-
-Neste modo, o jogador assume o papel de alguém que precisa proteger seu perfil.
-
-**Funcionamento:**
-
-1. O jogador informa um nome de usuário.
-2. O programa apresenta o tempo disponível conforme a dificuldade escolhida.
-3. O cronômetro é iniciado.
-4. O jogador precisa criar uma senha antes que o tempo termine.
-5. Após a criação, o sistema apresenta uma avaliação da senha.
-6. O motor de força bruta inicia a simulação.
-7. O resultado determina se a senha foi descoberta ou resistiu aos limites do modelo.
-
-Se a senha resistir à simulação, a Vítima vence a partida.
-
-Se a senha for descoberta, o Cracker recebe a pontuação.
-
-### 💻 Modo Cracker
-
-Neste modo, o jogador assume o papel de quem tenta descobrir uma senha.
-
-**Funcionamento:**
-
-1. O programa inicia a preparação da partida.
-2. Um bot gera automaticamente uma senha.
-3. O jogador aguarda o tempo correspondente à dificuldade selecionada.
-4. Durante a espera, é possível digitar `manual` para consultar explicações sobre o funcionamento da ferramenta.
-5. Após a preparação, o motor de força bruta inicia a simulação.
-6. O resultado indica se a senha foi descoberta ou resistiu ao modelo de ataque.
-
-Se a senha for descoberta, o jogador vence a partida.
-
-Caso contrário, a Vítima recebe a pontuação.
-
-### 🔁 Sistema de revanche
-
-Após cada partida, o programa apresenta opções para continuar jogando.
-
-Dependendo do resultado, o jogador pode:
-
-- Repetir a partida no mesmo modo.
-- Alternar para outro modo.
-- Voltar ao menu principal.
-
-O sistema utiliza um loop de execução para controlar as partidas sem depender de chamadas recursivas.
-
-## 🧠 Como o CrackLab funciona
-
-O funcionamento interno do projeto é dividido em módulos, cada um com uma responsabilidade específica.
-
-### 1. `Menu.c` | Centro de operações
-
-É o ponto de entrada da aplicação e o único arquivo que possui a função `main()`.
-
-Responsabilidades:
-
-- Apresentar o menu principal.
-- Receber as escolhas do jogador.
-- Controlar o fluxo das partidas.
-- Gerenciar os modos Vítima e Cracker.
-- Encaminhar informações entre os módulos.
-- Registrar os resultados.
-- Controlar os menus de revanche.
-
-### 2. `Perfil.c` | Criação de perfis
-
-Responsável pela preparação dos perfis e senhas utilizados nas partidas.
-
-Responsabilidades:
-
-- Receber o nome de usuário.
-- Permitir a criação de uma senha.
-- Controlar o cronômetro do Modo Vítima.
-- Gerar senhas automaticamente no Modo Cracker.
-- Avaliar o comprimento e a variedade de caracteres.
-- Gerar o hash utilizado na simulação.
-
-### 3. `Bruteforce.c` | Motor de força bruta
-
-É o módulo responsável pela simulação de descoberta de senhas.
-
-O motor utiliza um conjunto de caracteres composto por letras minúsculas, letras maiúsculas, números e símbolos.
-
-Responsabilidades:
-
-- Gerar combinações de caracteres.
-- Testar candidatos de diferentes comprimentos.
-- Calcular hashes das tentativas.
-- Comparar os hashes com o valor de referência.
-- Contabilizar o número de tentativas realizadas.
-- Estimar o tamanho do espaço de busca.
-- Calcular estimativas de tempo.
-- Trabalhar com os limites definidos para a simulação.
-
-O mecanismo percorre combinações de diferentes comprimentos, utilizando estimativas de velocidade para calcular o tempo necessário para explorar o espaço de busca.
-
-### 4. `Bruteforce.h` | Interface do motor
-
-Define as estruturas, constantes e declarações utilizadas pelo motor de força bruta.
-
-Também centraliza informações como o tamanho do hash utilizado na simulação.
-
-### 5. `Config.c` | Configurações
-
-Responsável pelo gerenciamento das dificuldades.
-
-O módulo mantém a dificuldade selecionada e disponibiliza os parâmetros correspondentes para os outros componentes do programa.
-
-### 6. `Idioma.c` e `Idioma.h` | Internacionalização
-
-Responsáveis pelo sistema de tradução.
-
-As mensagens são organizadas por identificadores, permitindo que diferentes módulos utilizem a mesma estrutura de comunicação independentemente do idioma selecionado.
-
-O sistema disponibiliza 14 idiomas.
-
-### 7. `Cores.h` | Identidade visual
-
-Centraliza as definições de cores ANSI utilizadas na aplicação.
-
-Responsabilidades:
-
-- Definir códigos de cores.
-- Padronizar a apresentação de mensagens.
-- Diferenciar visualmente informações e estados.
-- Inicializar o suporte ANSI em ambientes compatíveis.
-
-### 8. `Placar.c` | Pontuação e histórico
-
-Responsável pelo armazenamento e consulta dos resultados.
-
-O módulo mantém os registros das partidas e acrescenta novas informações ao arquivo `cracklab_historico.txt`.
-
-Também calcula os pontos de cada lado e as vitórias e derrotas do jogador.
-
-### 9. SHA-256 | Sistema de hash
-
-O CrackLab utiliza uma implementação própria do algoritmo SHA-256, desenvolvida em C.
-
-O algoritmo recebe uma entrada e produz um resumo criptográfico de 256 bits, representado por 32 bytes.
-
-Na simulação, o hash é utilizado como referência para comparar os resultados das tentativas do motor de força bruta.
-
-A implementação trabalha com blocos de 512 bits e segue as etapas fundamentais do algoritmo SHA-256, incluindo operações de rotação, deslocamento, expansão da mensagem e funções de compressão.
-
-Essa implementação foi desenvolvida para fins educacionais e para evitar a dependência de uma biblioteca criptográfica externa no projeto.
-
-## 🗂️ Arquitetura e estrutura do código
-
-O projeto utiliza uma arquitetura modular, separando as funcionalidades em diferentes arquivos.
-
-```text
-CrackLab/
-│
-├── assets/
-│   ├── cracklab_logo_transp.png
-│   ├── hydra_logo.png
-│   ├── term_menu.png
-│   ├── term_ataque_quebrado.png
-│   └── term_vitoria.png
-│
-├── CrackLab/
-│   ├── Menu.c
-│   ├── Perfil.c
-│   ├── Perfil.h
-│   ├── Bruteforce.c
-│   ├── Bruteforce.h
-│   ├── Config.c
-│   ├── Config.h
-│   ├── Idioma.c
-│   ├── Idioma.h
-│   ├── Placar.c
-│   ├── Placar.h
-|   ├── Cores.c
-│   ├── Cores.h
-│   └── CMakeLists.txt
-│
-├── Documentation/
-│   ├── CrackLab_Relatorio_PT-BR_v2_1.pdf
-│   └── CrackLab_Report_EN-UK_v2_1.pdf
-│
-└── README.md
-```
-
-### Responsabilidade dos arquivos
-
-| Arquivo | Responsabilidade |
-|---|---|
-| `Menu.c` | Entrada principal e controle do programa |
-| `Perfil.c` | Criação de perfis, senhas e avaliação |
-| `Perfil.h` | Estruturas e declarações do módulo de perfil |
-| `Bruteforce.c` | Motor de simulação de força bruta e implementação do hash |
-| `Bruteforce.h` | Estruturas, constantes e declarações do motor |
-| `Config.c` | Gerenciamento de dificuldade e parâmetros |
-| `Config.h` | Declarações das configurações |
-| `Idioma.c` | Implementação das traduções |
-| `Idioma.h` | Idiomas disponíveis e identificadores de mensagens |
-| `Placar.c` | Sistema de pontuação e histórico |
-| `Placar.h` | Estruturas e declarações do placar |
-| `Cores.h` | Definições e inicialização de cores ANSI |
-| `CMakeLists.txt` | Configuração do processo de compilação |
-
-A modularização facilita a manutenção, a organização e a evolução do código, evitando concentrar todas as funcionalidades em um único arquivo.
+| 🇧🇷 pt-BR | Português Brasileiro |
+| 🇵🇹 pt-PT | Português Europeu |
+| 🇺🇸 en-US | Inglês Americano |
+| 🇬🇧 en-GB | Inglês Britânico |
+| 🇪🇸 es | Espanhol (Espanha) |
+| 🌎 es-419 | Espanhol Latino-Americano **(novo)** |
+| 🇸🇦 ar | Árabe **(novo, layout RTL)** |
+| 🇨🇳 zh | Chinês |
+| 🇫🇷 fr | Francês |
+| 🇮🇹 it | Italiano |
+| 🇩🇪 de | Alemão |
+| 🇯🇵 ja | Japonês |
+| 🇰🇷 ko | Coreano |
+| 🇷🇺 ru | Russo |
+| 🇳🇱 nl | Holandês |
+| 🇸🇪 sv | Sueco |
+
+Os textos ficam em `CrackLab/web/i18n/*.json`. Variantes regionais (pt-PT, en-GB, es) guardam só o que muda em relação ao idioma base. Em árabe, a página inteira é espelhada (`dir="rtl"`).
 
 ## 📸 Capturas de tela
 
-### Menu principal
+<p align="center">
+  <img src="assets/web_inicio.png" alt="Tela inicial: escolha entre Vítima e Invasor" width="800">
+</p>
+<p align="center"><em>Tela inicial: escolha o lado. O cabo de guerra no topo mostra o placar.</em></p>
 
 <p align="center">
-  <img src="assets/term_menu.png" alt="Menu principal do CrackLab" width="640">
+  <img src="assets/web_forca_bruta.png" alt="Força bruta, lado Vítima: resultado com comparação entre Argon2id e SHA-256" width="800">
 </p>
+<p align="center"><em>Força bruta (Vítima): a senha guardada como Argon2id e a comparação com SHA-256.</em></p>
 
 <p align="center">
-  <em>Menu inicial e opções disponíveis na aplicação.</em>
+  <img src="assets/web_engenharia_social.png" alt="Engenharia social, lado Vítima: painel do site e celular com conversas" width="800">
 </p>
-
-### Senha descoberta
+<p align="center"><em>Engenharia social (Vítima): o painel do site e o celular com as conversas.</em></p>
 
 <p align="center">
-  <img src="assets/term_ataque_quebrado.png" alt="Simulação de descoberta de senha" width="640">
+  <img src="assets/web_dos.png" alt="DoS, lado Vítima: ondas, orçamento e defesas" width="800">
 </p>
-
-<p align="center">
-  <em>Exemplo de uma senha descoberta durante a simulação.</em>
-</p>
-
-### Senha resistente
-
-<p align="center">
-  <img src="assets/term_vitoria.png" alt="Resultado de senha resistente" width="640">
-</p>
-
-<p align="center">
-  <em>Exemplo de uma senha que ultrapassa os limites práticos definidos para a busca.</em>
-</p>
-
-## 🛠️ Bibliotecas e tecnologias
-
-O CrackLab utiliza recursos da linguagem C e interfaces POSIX.
-
-| Biblioteca / Tecnologia | Aplicação |
-|---|---|
-| `<stdio.h>` | Entrada, saída e manipulação de arquivos |
-| `<stdlib.h>` | Funções utilitárias e geração de valores pseudoaleatórios |
-| `<string.h>` | Manipulação de strings e comparação de dados |
-| `<ctype.h>` | Classificação e conversão de caracteres |
-| `<time.h>` | Cronômetros e medição de tempo |
-| `<unistd.h>` | Recursos POSIX |
-| `<sys/select.h>` | Monitoramento de entrada e controle de espera |
-| `<math.h>` | Cálculos matemáticos e estimativas de combinações |
-| C11 | Padrão da linguagem utilizado |
-| SHA-256 | Algoritmo de hash utilizado na simulação |
-| ANSI Escape Codes | Personalização visual do terminal |
-| CMake | Sistema de configuração da compilação |
-| CLion | Ambiente de desenvolvimento |
+<p align="center"><em>DoS (Vítima): ataque previsto, orçamento e histórico das ondas.</em></p>
 
 ## 💻 Instalação e execução
 
 ### Requisitos
 
-- Compilador C compatível com C11.
-- Ambiente Linux ou compatível com POSIX.
-- Biblioteca matemática do sistema.
-- Git (opcional, para clonar o repositório).
+- Compilador C11 (GCC ou Clang).
+- CMake 3.10 ou mais recente (opcional, mas recomendado).
+- Linux, macOS ou outro sistema POSIX. No Windows, use o WSL.
+- Um navegador moderno.
+
+Não é preciso instalar nenhuma biblioteca: o Argon2 de referência já vem em `CrackLab/third_party/argon2`.
 
 ### Clonando o repositório
 
 ```bash
 git clone https://github.com/Udinocraft/CrackLab.git
+```
+
+```bash
 cd CrackLab
 ```
 
-### Compilação com GCC
-
-A partir da pasta raiz do repositório:
+### Compilando com CMake
 
 ```bash
-gcc -std=c11 -Wall -Wextra -O2 CrackLab/*.c -lm -o cracklab
+cmake -S CrackLab -B build
+```
+
+```bash
+cmake --build build
+```
+
+### Compilando só com GCC
+
+Na raiz do repositório:
+
+```bash
+gcc -std=c11 -O2 -pthread -ICrackLab/third_party/argon2/include -ICrackLab/third_party/argon2/src CrackLab/*.c CrackLab/third_party/argon2/src/{argon2,core,encoding,ref,thread}.c CrackLab/third_party/argon2/src/blake2/blake2b.c -lm -o cracklab
 ```
 
 ### Executando
 
 ```bash
-./cracklab
+./build/cracklab
 ```
 
-O histórico das partidas será criado localmente no diretório de execução, utilizando o nome `cracklab_historico.txt`.
+(ou `./cracklab`, se compilou com GCC.) Depois abra **http://localhost:8080** no navegador.
 
-**Observação:** o projeto utiliza recursos POSIX, como `select()` e `unistd.h`. Portanto, ambientes sem suporte a essas interfaces podem exigir adaptações.
+| Opção | Efeito |
+|---|---|
+| `--porta N` | Usa outra porta (padrão: 8080) |
+| `--web PASTA` | Indica onde está a pasta `web/`, se o programa não a encontrar sozinho |
+| `--host ENDEREÇO` | Endereço de escuta (padrão: `127.0.0.1`, só este computador) |
+
+O histórico das partidas é salvo em `cracklab_historico.txt`, na pasta onde o programa foi executado. Nome do jogador, idioma e dificuldade ficam guardados no navegador.
+
+## 🗂️ Arquitetura
+
+```text
+Navegador (HTML + CSS + JavaScript)
+        │  fetch() com JSON
+        ▼
+Servidor HTTP local em C  ──►  regras e simulações  ──►  Argon2id, placar
+```
+
+O navegador só mostra as telas. Toda a lógica (senhas, hashes, sorteios, quem venceu) fica no back-end em C. Os segredos de cada partida, como a senha do bot, o impostor e as defesas escondidas, ficam no servidor e só são revelados quando a partida termina.
+
+```text
+CrackLab/
+├── assets/                 Logos e capturas de tela do README
+├── Documentation/          Relatórios técnicos (PT-BR e EN-GB)
+└── CrackLab/
+    ├── CMakeLists.txt
+    ├── Servidor.c          main(): opções de linha de comando e início do servidor
+    ├── Http.c / .h         Servidor HTTP: sockets, threads, arquivos estáticos
+    ├── Api.c / .h          Rotas /api/... e sessões das partidas
+    ├── Json.c / .h         Leitura e escrita de JSON
+    ├── Config.c / .h       Dificuldades e tempos
+    ├── Placar.c / .h       Placar e histórico (cracklab_historico.txt)
+    ├── Hash.c / .h         Argon2id (e SHA-256 para comparação)
+    ├── Sha256.c / .h       Implementação própria do SHA-256
+    ├── Aleatorio.c / .h    Números aleatórios do sistema
+    ├── ForcaBruta.c / .h   Análise de senha e estimativa do ataque
+    ├── SqlSim.c / .h       Simulação de SQL injection (técnicas x defesas)
+    ├── DosSim.c / .h       Modelo de carga e capacidade do DoS
+    ├── EngSocial.c / .h    Conversas, impostor, disfarces e suspeita
+    ├── third_party/argon2/ Implementação de referência do Argon2 (CC0 / Apache 2.0)
+    └── web/
+        ├── index.html
+        ├── css/app.css
+        ├── js/             app.js, api.js, ui.js, i18n.js e modos/
+        ├── i18n/           Um arquivo JSON por idioma
+        ├── fonts/          Chakra Petch (licença OFL)
+        └── img/
+```
+
+### Principais rotas da API
+
+| Rota | Função |
+|---|---|
+| `GET /api/estado` | Dificuldades, configuração atual e parâmetros do Argon2id |
+| `GET /api/placar` | Placar e últimas partidas |
+| `POST /api/config` | Muda a dificuldade |
+| `POST /api/fb/...` | Força bruta (vítima e invasor) |
+| `POST /api/sqli/...` | SQL injection (vítima e invasor) |
+| `POST /api/dos/...` | DoS (vítima e invasor) |
+| `POST /api/se/...` | Engenharia social (vítima e invasor) |
+
+## 🔑 Argon2id
+
+O CrackLab guarda as senhas com **Argon2id**, vencedor da Password Hashing Competition e recomendado pela OWASP para armazenar senhas.
+
+- Cada senha recebe um **salt aleatório** de 16 bytes.
+- Parâmetros do jogo: `m = 1024 KiB`, `t = 2`, `p = 1`. São mais leves que o mínimo de produção para a partida responder rápido.
+- O jogo também mostra a referência de produção da OWASP: `m = 19456 KiB` (19 MiB), `t = 2`, `p = 1`.
+- O resultado aparece no formato padrão: `$argon2id$v=19$m=1024,t=2,p=1$<salt>$<hash>`.
+
+### Como o ataque é simulado
+
+O jogo **não** testa combinações de verdade. Ele:
+
+1. Mede quanto tempo este computador leva para calcular um Argon2id (e um SHA-256).
+2. Calcula o espaço de busca da senha (tamanho do alfabeto elevado ao comprimento), descontando padrões fracos como sequências, repetições e teclado.
+3. Supõe um atacante com muitas máquinas e estima quanto tempo ele levaria.
+4. Compara o resultado com uma janela de ataque de 30 dias simulados.
+
+A comparação **"E se fosse outro hash?"** mostra que a mesma senha cairia muito mais rápido se estivesse guardada com SHA-256 sem salt. É por isso que senhas usam hashes lentos e caros em memória.
+
+## 🛡️ Segurança do próprio CrackLab
+
+Mesmo sendo local, o servidor foi escrito com cuidado:
+
+- Escuta só em `127.0.0.1` por padrão.
+- Confere o cabeçalho `Host` (proteção contra DNS rebinding).
+- Exige `Content-Type: application/json` nos POSTs, o que força o navegador a pedir permissão antes de outro site conseguir chamar a API.
+- Serve só arquivos da pasta `web/` e recusa caminhos com `..`, `//` ou arquivos ocultos.
+- Envia `Content-Security-Policy` e outros cabeçalhos de segurança.
+- A interface monta o texto com `textContent`, sem injetar HTML.
+- Limita o tamanho das requisições, o número de conexões simultâneas e o de partidas abertas.
 
 ## 🐉 Inspiração: THC-Hydra
 
@@ -494,154 +308,88 @@ O histórico das partidas será criado localmente no diretório de execução, u
   <img src="assets/hydra_logo.png" alt="THC-Hydra logo" width="150">
 </p>
 
-Uma das referências conceituais do CrackLab é o **THC-Hydra**, ferramenta conhecida no universo de testes de invasão e auditoria de segurança.
-
-O Hydra é utilizado em avaliações autorizadas de autenticação em diferentes serviços de rede, incluindo SSH, FTP, HTTP e outros protocolos.
-
-O CrackLab utiliza essa referência como inspiração para estudar a lógica de tentativas sistemáticas de descoberta de senhas.
-
-Entretanto, existe uma diferença fundamental entre os projetos:
+Uma das referências conceituais do CrackLab é o **THC-Hydra**, ferramenta conhecida no universo de testes de invasão e auditoria de segurança. O Hydra é usado em avaliações autorizadas de autenticação em serviços de rede como SSH, FTP e HTTP.
 
 | THC-Hydra | CrackLab |
 |---|---|
-| Ferramenta de auditoria de autenticação | Projeto educacional |
-| Interage com serviços de rede | Funciona localmente |
-| Utilizado em testes autorizados | Simula tentativas dentro do próprio programa |
-| Possui suporte a diferentes protocolos | Utiliza um modelo próprio de força bruta |
+| Ferramenta de auditoria de autenticação | Jogo educacional |
+| Interage com serviços de rede | Roda só no seu computador |
+| Usado em testes autorizados | Simula ataques com modelos e estimativas |
+| Suporta vários protocolos | Ensina os conceitos por trás de quatro tipos de ataque |
 
-O objetivo do CrackLab não é substituir ferramentas profissionais, mas oferecer um ambiente simples para estudar conceitos fundamentais de segurança de autenticação.
+O objetivo do CrackLab não é substituir ferramentas profissionais, mas oferecer um ambiente seguro para entender como ataques funcionam e como se defender.
 
 ## 🧩 Desafios e evolução do desenvolvimento
 
-O desenvolvimento do CrackLab envolveu diferentes etapas de implementação, investigação de problemas e reorganização do código.
+**Versão 2.1 (terminal)**
 
-**1. Comunicação entre módulos**
+1. **Comunicação entre módulos:** a estrutura inicial usava programas separados e chamadas `system()`. Foi reorganizada em um único executável.
+2. **Modularização:** separação em arquivos para configurações, idiomas, perfis, força bruta e placar.
+3. **Internacionalização:** o sistema de idiomas chegou a 14 opções.
+4. **Cores ANSI:** identidade visual no terminal.
+5. **Hash:** troca do DJB2 por uma implementação própria do SHA-256.
 
-Uma das etapas importantes foi reorganizar a estrutura inicial, que utilizava programas separados e comunicação por arquivos e chamadas `system()`.
+<details>
+<summary>Capturas da versão de terminal</summary>
 
-Essa abordagem provocava dificuldades na entrada de teclado e na comunicação entre processos.
+<p align="center">
+  <img src="assets/term_menu.png" alt="Menu principal da versão de terminal" width="560">
+  <img src="assets/term_ataque_quebrado.png" alt="Senha descoberta na versão de terminal" width="560">
+  <img src="assets/term_vitoria.png" alt="Senha resistente na versão de terminal" width="560">
+</p>
 
-A solução foi reorganizar o projeto em um único executável, utilizando funções e estruturas para compartilhar informações entre os módulos.
+</details>
 
-**2. Modularização**
+**Versão 3.0 (web)**
 
-Com o crescimento do projeto, tornou-se necessário separar as responsabilidades em diferentes arquivos.
-
-Foram adicionados módulos específicos para configurações, idiomas, perfis, força bruta e pontuação.
-
-Essa mudança tornou a estrutura mais organizada e facilitou a manutenção.
-
-**3. Internacionalização**
-
-A implementação inicial de idiomas evoluiu para um sistema com 14 opções.
-
-Isso exigiu organizar as mensagens por identificadores, permitindo que diferentes módulos utilizassem traduções de forma consistente.
-
-**4. Sistema de cores**
-
-A implementação de cores ANSI trouxe uma identidade visual mais organizada para o terminal.
-
-A separação das definições em um módulo próprio também facilitou a padronização das mensagens.
-
-**5. Evolução do algoritmo de hash**
-
-Uma mudança importante foi substituir o algoritmo DJB2 pela implementação própria do SHA-256.
-
-Essa evolução permitiu estudar um algoritmo criptográfico amplamente utilizado, trabalhando com operações binárias, blocos de dados, constantes e funções de compressão.
-
-Também exigiu atenção à manipulação de bytes e à estrutura interna do algoritmo.
-
-**6. Configuração de dificuldades**
-
-O sistema de dificuldade evoluiu para quatro níveis, permitindo variar o tempo de preparação das partidas.
-
-**7. Organização e manutenção**
-
-O crescimento do projeto exigiu revisar a organização do código, melhorar a separação de responsabilidades e manter a documentação alinhada às implementações.
-
-Esses desafios contribuíram para o amadurecimento da arquitetura e para o aprendizado de conceitos importantes da programação em C e da cibersegurança.
+1. **Ligar C e navegador:** um servidor HTTP próprio em C, com uma thread por conexão e uma API JSON, sem dependências externas.
+2. **Argon2id:** integração da implementação de referência e um modelo de ataque baseado na velocidade medida do hash.
+3. **Quatro modos, dois lados:** cada modo tem regras e um bot próprios, com os segredos guardados no servidor.
+4. **Engenharia social:** conversas com ramificações, impostor sorteado e um nível de suspeita que muda conforme o nível do bot.
+5. **16 idiomas e RTL:** textos em JSON com variantes regionais, e um layout que se espelha em árabe.
 
 ## 🚀 Próximas atualizações
 
-O CrackLab continuará evoluindo conforme o desenvolvimento e os estudos avançarem.
+- [ ] Testes automatizados para as simulações e para a API.
+- [ ] Mais conversas e disfarces na engenharia social.
+- [ ] Modo de dois jogadores (Vítima contra Invasor).
+- [ ] Suporte nativo ao Windows (hoje, via WSL).
+- [ ] Novos modos, como phishing por e-mail e reutilização de senhas.
 
-As próximas versões poderão incluir:
+Esses itens são possibilidades, não funcionalidades já disponíveis.
 
-- [ ] Desenvolver uma interface gráfica.
-- [ ] Implementar um indicador visual de força da senha.
-- [ ] Melhorar a apresentação das estatísticas.
-- [ ] Aprimorar o sistema de configurações.
-- [ ] Implementar testes automatizados para o SHA-256.
-- [ ] Melhorar o controle de tempo e os limites da simulação.
-- [ ] Aprimorar a organização e a manutenção do código.
-- [ ] Explorar novas técnicas educacionais de análise de senhas.
+## ⚠️ Limitações
 
-Esses itens representam possibilidades de evolução e não funcionalidades já disponíveis na versão atual.
-
-## 🛡️ Segurança e limitações
-
-O CrackLab foi desenvolvido exclusivamente para fins educacionais.
-
-Algumas limitações técnicas importantes:
-
-- Não realiza ataques contra contas ou serviços externos.
-- Não estabelece conexões com servidores.
-- Não utiliza credenciais reais de usuários.
-- Não substitui ferramentas profissionais de auditoria.
-- O motor de força bruta trabalha com os limites definidos na implementação.
-- As senhas geradas automaticamente pelo bot possuem características definidas pelo próprio programa.
-- A avaliação de força utiliza comprimento e variedade de caracteres, não sendo uma auditoria completa de segurança.
-- As estimativas de tempo dependem da velocidade observada e dos parâmetros utilizados na simulação.
-- A implementação de SHA-256 é utilizada como parte do modelo educacional, não como um sistema completo de autenticação.
-
-### 🔐 Sobre o SHA-256
-
-O projeto utiliza uma implementação própria do algoritmo **SHA-256**, que pertence à família SHA-2.
-
-O SHA-256 produz um resumo criptográfico de 256 bits, ou 32 bytes, independentemente do tamanho da entrada.
-
-Diferentemente do DJB2, o SHA-256 foi projetado para aplicações criptográficas e oferece propriedades de segurança muito superiores para integridade e verificação de dados.
-
-Entretanto, existe uma distinção importante:
-
-**SHA-256 não é, sozinho, uma solução adequada para armazenamento de senhas em aplicações reais.**
-
-Por ser um algoritmo rápido, ele permite que tentativas sejam calculadas em alta velocidade. Para armazenamento seguro de senhas, são recomendados algoritmos específicos e deliberadamente mais custosos, como:
-
-- Argon2id.
-- bcrypt.
-- scrypt.
-
-Também são importantes mecanismos como salt individual, limitação de tentativas, autenticação multifator e políticas adequadas de autenticação.
+- O CrackLab é um projeto educacional. Ele não ataca contas, servidores ou serviços de ninguém.
+- Força bruta, SQL injection e DoS usam modelos simplificados; os números servem para comparar, não para auditar sistemas reais.
+- Os parâmetros do Argon2id no jogo são mais leves que os de produção, para a partida responder rápido.
+- As conversas da engenharia social são roteiros fixos, não um modelo de linguagem.
+- O servidor é feito para rodar no seu computador, não para ser exposto na internet.
 
 **O objetivo do CrackLab é aprender, experimentar e compreender. Não comprometer sistemas.**
 
 ## 📚 Documentação técnica
 
-Além deste README, o projeto conta com relatórios técnicos em Português Brasileiro e Inglês Britânico.
+Além deste README, o projeto tem relatórios técnicos da versão 2.1:
 
 | Documento | Idioma |
 |---|---|
-| [`CrackLab_Relatorio_PT-BR_v2_1.pdf`](Documentation/CrackLab_Relatorio_V2_1_PT-BR.pdf) | 🇧🇷 Português Brasileiro |
-| [`CrackLab_Report_EN-UK_v2_1.pdf`](Documentation/CrackLab_Relatorio_V2_1_EN-UK.pdf) | 🇬🇧 Inglês Britânico |
-
-Os relatórios apresentam informações adicionais sobre o desenvolvimento, a arquitetura, as funcionalidades implementadas e os aspectos técnicos do projeto.
+| [`CrackLab_Relatorio_V2_1_PT-BR.pdf`](Documentation/CrackLab_Relatorio_V2_1_PT-BR.pdf) | 🇧🇷 Português Brasileiro |
+| [`CrackLab_Report_V2_1_EN-GB.pdf`](Documentation/CrackLab_Report_V2_1_EN-GB.pdf) | 🇬🇧 Inglês Britânico |
 
 ## 🤖 Inteligência Artificial
 
-A Inteligência Artificial foi utilizada como ferramenta de apoio durante o desenvolvimento do CrackLab.
+A Inteligência Artificial foi usada como ferramenta de apoio no desenvolvimento do CrackLab: na construção e revisão do código, na investigação de problemas, nas traduções e na documentação.
 
-Sua utilização envolveu auxílio na construção e revisão do código-base, investigação de problemas, análise de implementações e apoio à documentação.
-
-O processo de desenvolvimento também envolveu estudo, análise, correções, testes e aprimoramento manual do código.
-
-A utilização de IA é documentada de maneira transparente como parte do processo de desenvolvimento.
+O processo também envolveu estudo, análise, correções, testes e aprimoramento manual do código. O uso de IA é documentado de forma transparente como parte do desenvolvimento.
 
 ## 👨‍💻 Créditos
 
 Projeto desenvolvido para o repositório **Cybermota**, com foco no aprendizado de programação em C e conceitos de cibersegurança.
 
 **Desenvolvimento:** Udinocraft / Cybermota
+
+**Terceiros:** Argon2 (implementação de referência, CC0 / Apache 2.0) e fonte Chakra Petch (SIL Open Font License).
 
 ---
 
@@ -650,624 +398,292 @@ Projeto desenvolvido para o repositório **Cybermota**, com foco no aprendizado 
 ## 📑 Table of Contents
 
 1. About the project
-2. Objectives
-3. Features
-4. How to play
-5. How CrackLab works
-6. Code architecture and file structure
+2. What's new in version 3.0
+3. Objectives
+4. Sides and game modes
+5. Difficulty levels
+6. Languages
 7. Screenshots
-8. Libraries and technologies
-9. Installation and execution
-10. Inspiration: THC-Hydra
-11. Development challenges and evolution
-12. Future updates
-13. Security and limitations
-14. Technical documentation
-15. Artificial Intelligence
-16. Credits
+8. Installation and running
+9. Architecture
+10. Argon2id
+11. CrackLab's own security
+12. Inspiration: THC-Hydra
+13. Development challenges and evolution
+14. Future updates
+15. Limitations
+16. Technical documentation
+17. Artificial Intelligence
+18. Credits
 
 ---
 
 ## 🔐 About the project
 
-**CrackLab** is an educational cybersecurity project developed in C. Its purpose is to explore concepts related to password security, authentication, password strength analysis and brute-force simulations.
+**CrackLab** is an educational cybersecurity game. The back-end is written in C and runs a small local server; the visual interface is a web page you open in your browser.
 
-The idea is to turn theoretical information security concepts into an interactive experience in which the player can take on two different roles:
+In each match you pick a side:
 
-- **Victim:** creates a password and attempts to withstand the brute-force simulation.
-- **Cracker:** faces a password automatically generated by the programme and attempts to discover it.
+- **Victim:** you defend your site, your data and your passwords against the bot.
+- **Invader:** you attack the bot's site and find where its defence fails.
 
-The project runs locally through a terminal interface, without establishing connections to external accounts, servers or services.
+Both sides have the same four modes: **Brute force**, **SQL injection**, **DoS** and **Social engineering**.
 
-Throughout its development, CrackLab has evolved from an initial implementation into a modular architecture, incorporating configuration, internationalisation, password evaluation, scoring, match history, terminal colours and its own implementation of the SHA-256 algorithm.
+**Every attack in CrackLab is simulated.** No mode sends network traffic, builds SQL queries or really tries to crack passwords. The modes use models and estimates to show *why* a defence works or fails. After all, finding out your password is weak in a lab is much better than finding out when someone is already inside your account.
 
-The main idea is to demonstrate how password length, character variety, search space and hashing algorithms influence password discovery simulations.
+## ✨ What's new in version 3.0
 
-After all, discovering that your password is weak in a laboratory is considerably better than discovering it when someone is already inside your account.
+| Before (2.1) | Now (3.0) |
+|---|---|
+| Terminal interface | Web interface, connected to the C back-end through a local JSON API |
+| SHA-256 to store the password | **Argon2id** with a random salt (SHA-256 stays only for comparison) |
+| One mode (brute force) | Four modes: brute force, SQL injection, DoS and social engineering |
+| Victim and Cracker | Victim and Invader, with all four modes on each side |
+| 14 languages | 16 languages: **Arabic** (with a right-to-left layout) and **Latin American Spanish** were added |
+| Numbered menu | Settings menu with difficulty, language and player name |
+
+The terminal interface (`Menu.c`, `Perfil.c`, `Bruteforce.c`, `Idioma.c`, `Cores.h`) was replaced by the web interface. It is still available in the Git history.
 
 ## 🎯 Objectives
 
-CrackLab has both educational and technical objectives.
-
 **Cybersecurity:**
 
-- Understand the fundamental concepts behind brute-force attacks.
-- Explore the importance of long and varied passwords.
-- Understand how the combination space influences password discovery.
-- Study hashing and authentication concepts.
-- Learn how SHA-256 works.
-- Observe the differences between a local simulation and a real auditing tool.
-- Understand the limitations of fast hash algorithms for password storage.
+- Understand why length and variety make a password strong.
+- See the difference between a fast hash (SHA-256) and a slow, memory-hard hash (Argon2id).
+- Learn SQL injection techniques and the defences OWASP recommends.
+- Understand how denial-of-service attacks take a site down and which defences help.
+- Recognise the signs of a scam in messages: a new number, urgency, authority, a request for a code.
 
 **Programming:**
 
-- Develop practical C programming skills.
-- Work with functions, structures, pointers and string manipulation.
-- Apply modular programming using `.c` and `.h` files.
-- Implement algorithms and operations on binary data.
-- Work with standard libraries and POSIX resources.
-- Develop configuration and internationalisation systems.
-- Handle files for persistent data storage.
-- Develop logical reasoning and problem-solving skills.
+- Write an HTTP server in C with POSIX sockets and threads.
+- Separate game rules (C) from presentation (HTML, CSS and JavaScript).
+- Integrate a reference cryptography library (Argon2).
+- Build a translation system with 16 languages, including a right-to-left one.
 
-## ⚙️ Features
+## 🎮 Sides and game modes
 
-CrackLab brings together several features in a terminal-based application.
+| Mode | 🛡️ Victim | 🎯 Invader |
+|---|---|---|
+| 🔓 **Brute force** | Create a password before time runs out. It is stored with Argon2id and the game estimates how long an attacker would need to find it. | The bot creates a password. Build the attack plan (character classes and lengths): too narrow may miss the password; too wide takes longer than the attack window. |
+| 💉 **SQL injection** | Before each round, buy defences for the database (parameterised queries, least privilege, WAF...). Your data must survive every round. | The bot protected its site with hidden defences. Each attempt tests one technique; reconnaissance reveals a defence but uses up an attempt. |
+| 🌊 **DoS** | There are 5 traffic waves. Choose defences within the budget (CDN, cache, rate limiting...) and keep average availability at 75% or more. | Spread points across three vectors in each wave. The bot reacts to what you did in the previous wave. |
+| 💬 **Social engineering** | You have your site's dashboard and a phone in the corner of the screen. Mum, your brother, a friend and the hosting support send messages; one of them is an impostor after your site's details. Reply by choosing options, call the number you already had saved to check, and report the impostor. | The roles swap: choose a disguise (cousin, support agent, coworker) and try to get Marina's verification code without raising suspicion. At the end, the game shows the warning signs you left. |
 
-| Feature | Description |
-|---|---|
-| 👤 Victim Mode | Allows the player to create a password and test its resistance. |
-| 💻 Cracker Mode | Uses an automatically generated password for the simulation. |
-| 🔓 Brute Force Engine | Engine responsible for testing character combinations. |
-| 🔑 Password evaluation | Analyses password length and character variety. |
-| 🔐 SHA-256 | Custom implementation used to generate hashes for the simulation. |
-| 🌍 Multilingual support | Provides 14 available languages. |
-| 🎨 Colour system | Uses ANSI colours to improve terminal readability. |
-| ⚙️ Difficulty settings | Offers four difficulty levels. |
-| 🏆 Scoreboard | Tracks wins, losses and scores. |
-| 📜 Match history | Stores previous matches and allows results to be reviewed. |
-| 🔁 Rematch | Allows another match to begin without restarting the programme. |
-| 📊 Statistics | Displays the number of attempts and time spent during the simulation. |
-| 📖 Manual | Provides explanations about how the simulation works. |
+After each match you can play again, switch sides or pick another attack. The scoreboard at the top works as a tug of war between Victim and Invader, and the **Scoreboard** screen shows wins, losses, streaks and recent matches.
 
-### 🌍 Available languages
+## ⚙️ Difficulty levels
 
-The internationalisation system allows the player to select one of 14 languages:
+| Difficulty | Time per decision | In social engineering |
+|---|---:|---|
+| 🟢 Easy | 60 seconds | Beginner bot |
+| 🟡 Ok | 30 seconds | Regular bot |
+| 🔴 Hard | 10 seconds | Clever bot |
+| 🟣 Ultra Hard | 3 seconds | Expert bot |
+
+- In brute force, SQL injection and DoS, the difficulty sets the time for each decision.
+- On Hard and Ultra Hard, the password strength meter disappears and there are fewer hints.
+- **Social engineering has no timer.** The difficulty only sets the bot's level: the higher it is, the more convincing the impostor (Victim side) and the more suspicious Marina becomes (Invader side).
+
+## 🌍 Languages
 
 | Code | Language |
 |---|---|
-| 🇧🇷 PT-BR | Brazilian Portuguese |
-| 🇵🇹 PT-PT | European Portuguese |
-| 🇺🇸 EN-US | American English |
-| 🇬🇧 EN-GB | British English |
-| 🇪🇸 ES | Spanish |
-| 🇨🇳 ZH | Chinese |
-| 🇫🇷 FR | French |
-| 🇮🇹 IT | Italian |
-| 🇩🇪 DE | German |
-| 🇯🇵 JA | Japanese |
-| 🇰🇷 KO | Korean |
-| 🇷🇺 RU | Russian |
-| 🇳🇱 NL | Dutch |
-| 🇸🇪 SV | Swedish |
-
-Menu messages, match instructions, evaluations and results are organised through the language module.
-
-### 🎨 Colour system
-
-CrackLab includes an ANSI colour system to improve terminal readability and visual organisation.
-
-Colours are used to distinguish information, states and application messages.
-
-Examples include:
-
-- 🟢 Green: information related to the Victim.
-- 🔴 Red: information related to the Cracker.
-- 🔵 Cyan: menus and neutral elements.
-- 🟡 Yellow: warnings and important information.
-
-The `Cores.h` module centralises colour definitions and provides ANSI support initialisation for compatible Windows environments.
-
-### ⚙️ Difficulty levels
-
-The player can choose between four difficulty levels:
-
-| Difficulty | Available time |
-|---|---:|
-| 🟢 Easy | 60 seconds |
-| 🟡 Ok | 30 seconds |
-| 🔴 Hard | 10 seconds |
-| 🟣 Ultra Hard | 3 seconds |
-
-The selected time is used during match preparation stages, depending on the selected game mode.
-
-### 🏆 Scoreboard and match history
-
-CrackLab includes a scoring system that tracks match performance.
-
-The scoreboard displays:
-
-- Victim points.
-- Cracker points.
-- Player wins.
-- Player losses.
-
-The match history stores information such as:
-
-- Match date and time.
-- Selected game mode.
-- Difficulty level.
-- Match result.
-- Number of attempts.
-- Time spent during the simulation.
-
-Records are stored locally in `cracklab_historico.txt`.
-
-## 🎮 How to play
-
-When CrackLab starts, the player is presented with the main menu, including game modes, settings and match history.
-
-### Main menu
-
-| Option | Action |
-|---|---|
-| 1 | Start Victim Mode |
-| 2 | Start Cracker Mode |
-| 3 | Change difficulty |
-| 4 | Change language |
-| 5 | View match history |
-| 6 | Exit |
-
-### 👤 Victim Mode
-
-In this mode, the player takes the role of someone who needs to protect their profile.
-
-**How it works:**
-
-1. The player enters a username.
-2. The programme displays the available time according to the selected difficulty.
-3. The countdown begins.
-4. The player must create a password before time runs out.
-5. Once the password has been created, the system displays a password evaluation.
-6. The brute-force engine starts the simulation.
-7. The result determines whether the password was discovered or resisted the model's limits.
-
-If the password withstands the simulation, the Victim wins the match.
-
-If the password is discovered, the Cracker receives the point.
-
-### 💻 Cracker Mode
-
-In this mode, the player takes the role of someone attempting to discover a password.
-
-**How it works:**
-
-1. The programme begins preparing the match.
-2. A bot automatically generates a password.
-3. The player waits for the time corresponding to the selected difficulty.
-4. During the waiting period, the player can type `manual` to read explanations about how the tool works.
-5. Once preparation is complete, the brute-force engine starts the simulation.
-6. The result indicates whether the password was discovered or resisted the attack model.
-
-If the password is discovered, the player wins the match.
-
-Otherwise, the Victim receives the point.
-
-### 🔁 Rematch system
-
-After each match, the programme provides options for continuing.
-
-Depending on the result, the player can:
-
-- Repeat the match in the same mode.
-- Switch to another mode.
-- Return to the main menu.
-
-The system uses an execution loop to control matches without relying on recursive function calls.
-
-## 🧠 How CrackLab works
-
-The internal operation of the project is divided into modules, each with a specific responsibility.
-
-### 1. `Menu.c` | Operations centre
-
-This is the application's entry point and the only file containing the `main()` function.
-
-Responsibilities:
-
-- Display the main menu.
-- Receive the player's choices.
-- Control match flow.
-- Manage Victim and Cracker modes.
-- Transfer information between modules.
-- Register match results.
-- Control rematch menus.
-
-### 2. `Perfil.c` | Profile creation
-
-Responsible for preparing the profiles and passwords used in matches.
-
-Responsibilities:
-
-- Receive the username.
-- Allow the player to create a password.
-- Control the Victim Mode countdown.
-- Automatically generate passwords in Cracker Mode.
-- Evaluate password length and character variety.
-- Generate the hash used in the simulation.
-
-### 3. `Bruteforce.c` | Brute-force engine
-
-This module is responsible for the password discovery simulation.
-
-The engine uses a character set consisting of lowercase letters, uppercase letters, numbers and symbols.
-
-Responsibilities:
-
-- Generate character combinations.
-- Test candidates of different lengths.
-- Calculate hashes for attempts.
-- Compare hashes against the reference value.
-- Count the number of attempts performed.
-- Estimate the size of the search space.
-- Calculate time estimates.
-- Work with the limits defined for the simulation.
-
-The engine iterates through combinations of different lengths, using speed estimates to calculate the time required to explore the search space.
-
-### 4. `Bruteforce.h` | Engine interface
-
-Defines the structures, constants and declarations used by the brute-force engine.
-
-It also centralises information such as the hash size used in the simulation.
-
-### 5. `Config.c` | Configuration
-
-Responsible for managing difficulty settings.
-
-The module stores the selected difficulty and provides the corresponding parameters to the other programme components.
-
-### 6. `Idioma.c` and `Idioma.h` | Internationalisation
-
-Responsible for the translation system.
-
-Messages are organised by identifiers, allowing different modules to use the same communication structure regardless of the selected language.
-
-The system provides 14 available languages.
-
-### 7. `Cores.h` | Visual identity
-
-Centralises the ANSI colour definitions used throughout the application.
-
-Responsibilities:
-
-- Define colour codes.
-- Standardise message presentation.
-- Visually distinguish information and states.
-- Initialise ANSI support in compatible environments.
-
-### 8. `Placar.c` | Scoreboard and match history
-
-Responsible for storing and reviewing match results.
-
-The module keeps match records and appends new information to `cracklab_historico.txt`.
-
-It also calculates each side's points and the player's wins and losses.
-
-### 9. SHA-256 | Hashing system
-
-CrackLab uses its own implementation of the SHA-256 algorithm, developed in C.
-
-The algorithm receives an input and produces a 256-bit cryptographic digest, represented by 32 bytes.
-
-In the simulation, the hash is used as a reference for comparing the results of brute-force attempts.
-
-The implementation works with 512-bit blocks and follows the fundamental stages of SHA-256, including rotation operations, message shifting, message expansion and compression functions.
-
-This implementation was developed for educational purposes and to avoid an external cryptographic library dependency within the project.
-
-## 🗂️ Code architecture and file structure
-
-The project uses a modular architecture, separating features into different files.
-
-```text
-CrackLab/
-│
-├── assets/
-│   ├── cracklab_logo_transp.png
-│   ├── hydra_logo.png
-│   ├── term_menu.png
-│   ├── term_ataque_quebrado.png
-│   └── term_vitoria.png
-│
-├── CrackLab/
-│   ├── Menu.c
-│   ├── Perfil.c
-│   ├── Perfil.h
-│   ├── Bruteforce.c
-│   ├── Bruteforce.h
-│   ├── Config.c
-│   ├── Config.h
-│   ├── Idioma.c
-│   ├── Idioma.h
-│   ├── Placar.c
-│   ├── Placar.h
-|   ├── Cores.c
-│   ├── Cores.h
-│   └── CMakeLists.txt
-│
-├── Documentation/
-│   ├── CrackLab_Relatorio_PT-BR_v2.pdf
-│   └── CrackLab_Report_EN-UK_v2.pdf
-│
-└── README.md
-```
-
-### File responsibilities
-
-| File | Responsibility |
-|---|---|
-| `Menu.c` | Main entry point and programme control |
-| `Perfil.c` | Profile creation, passwords and evaluation |
-| `Perfil.h` | Structures and declarations for the profile module |
-| `Bruteforce.c` | Brute-force simulation engine and hash implementation |
-| `Bruteforce.h` | Engine structures, constants and declarations |
-| `Config.c` | Difficulty and parameter management |
-| `Config.h` | Configuration declarations |
-| `Idioma.c` | Translation implementation |
-| `Idioma.h` | Available languages and message identifiers |
-| `Placar.c` | Scoreboard and match history |
-| `Placar.h` | Scoreboard structures and declarations |
-| `Cores.h` | ANSI colour definitions and initialisation |
-| `CMakeLists.txt` | Build configuration |
-
-Modularisation makes the code easier to maintain, organise and extend, avoiding the need to concentrate every feature in a single file.
+| 🇧🇷 pt-BR | Brazilian Portuguese |
+| 🇵🇹 pt-PT | European Portuguese |
+| 🇺🇸 en-US | American English |
+| 🇬🇧 en-GB | British English |
+| 🇪🇸 es | Spanish (Spain) |
+| 🌎 es-419 | Latin American Spanish **(new)** |
+| 🇸🇦 ar | Arabic **(new, RTL layout)** |
+| 🇨🇳 zh | Chinese |
+| 🇫🇷 fr | French |
+| 🇮🇹 it | Italian |
+| 🇩🇪 de | German |
+| 🇯🇵 ja | Japanese |
+| 🇰🇷 ko | Korean |
+| 🇷🇺 ru | Russian |
+| 🇳🇱 nl | Dutch |
+| 🇸🇪 sv | Swedish |
+
+The texts live in `CrackLab/web/i18n/*.json`. Regional variants (pt-PT, en-GB, es) only store what differs from their base language. In Arabic the whole page is mirrored (`dir="rtl"`).
 
 ## 📸 Screenshots
 
-### Main menu
+The screenshots in the Portuguese section above show the home screen, brute force (Victim), social engineering (Victim) and DoS (Victim). The interface follows the language chosen in Settings.
 
-<p align="center">
-  <img src="assets/term_menu.png" alt="CrackLab main menu" width="640">
-</p>
-
-<p align="center">
-  <em>Main menu and available application options.</em>
-</p>
-
-### Password discovered
-
-<p align="center">
-  <img src="assets/term_ataque_quebrado.png" alt="Password discovery simulation" width="640">
-</p>
-
-<p align="center">
-  <em>Example of a password discovered during the simulation.</em>
-</p>
-
-### Resistant password
-
-<p align="center">
-  <img src="assets/term_vitoria.png" alt="Resistant password result" width="640">
-</p>
-
-<p align="center">
-  <em>Example of a password that exceeds the practical limits defined for the search.</em>
-</p>
-
-## 🛠️ Libraries and technologies
-
-CrackLab uses C language features and POSIX interfaces.
-
-| Library / Technology | Application |
-|---|---|
-| `<stdio.h>` | Input, output and file handling |
-| `<stdlib.h>` | Utility functions and pseudo-random value generation |
-| `<string.h>` | String manipulation and data comparison |
-| `<ctype.h>` | Character classification and conversion |
-| `<time.h>` | Countdown and time measurement |
-| `<unistd.h>` | POSIX resources |
-| `<sys/select.h>` | Input monitoring and waiting control |
-| `<math.h>` | Mathematical calculations and combination estimates |
-| C11 | C language standard |
-| SHA-256 | Hashing algorithm used in the simulation |
-| ANSI Escape Codes | Terminal visual customisation |
-| CMake | Build configuration system |
-| CLion | Development environment |
-
-## 💻 Installation and execution
+## 💻 Installation and running
 
 ### Requirements
 
-- A C11-compatible compiler.
-- Linux or a POSIX-compatible environment.
-- The system mathematics library.
-- Git (optional, for cloning the repository).
+- A C11 compiler (GCC or Clang).
+- CMake 3.10 or newer (optional, but recommended).
+- Linux, macOS or another POSIX system. On Windows, use WSL.
+- A modern browser.
+
+No library needs to be installed: the Argon2 reference implementation is bundled in `CrackLab/third_party/argon2`.
 
 ### Clone the repository
 
 ```bash
 git clone https://github.com/Udinocraft/CrackLab.git
+```
+
+```bash
 cd CrackLab
 ```
 
-### Compile with GCC
-
-From the repository root directory:
+### Build with CMake
 
 ```bash
-gcc -std=c11 -Wall -Wextra -O2 CrackLab/*.c -lm -o cracklab
+cmake -S CrackLab -B build
+```
+
+```bash
+cmake --build build
+```
+
+### Build with GCC only
+
+From the repository root:
+
+```bash
+gcc -std=c11 -O2 -pthread -ICrackLab/third_party/argon2/include -ICrackLab/third_party/argon2/src CrackLab/*.c CrackLab/third_party/argon2/src/{argon2,core,encoding,ref,thread}.c CrackLab/third_party/argon2/src/blake2/blake2b.c -lm -o cracklab
 ```
 
 ### Run
 
 ```bash
-./cracklab
+./build/cracklab
 ```
 
-The match history will be created locally in the execution directory, using the filename `cracklab_historico.txt`.
+(or `./cracklab` if you built with GCC.) Then open **http://localhost:8080** in your browser.
 
-**Note:** the project uses POSIX resources such as `select()` and `unistd.h`. Environments without support for these interfaces may require adaptations.
+| Option | Effect |
+|---|---|
+| `--porta N` | Uses another port (default: 8080) |
+| `--web FOLDER` | Points to the `web/` folder if the program cannot find it by itself |
+| `--host ADDRESS` | Listening address (default: `127.0.0.1`, this computer only) |
+
+Match history is saved to `cracklab_historico.txt` in the folder the program runs from. Player name, language and difficulty are kept in the browser.
+
+## 🗂️ Architecture
+
+```text
+Browser (HTML + CSS + JavaScript)
+        │  fetch() with JSON
+        ▼
+Local HTTP server in C  ──►  rules and simulations  ──►  Argon2id, scoreboard
+```
+
+The browser only draws the screens. All the logic (passwords, hashes, random draws, who won) lives in the C back-end. Each match's secrets, such as the bot's password, the impostor and the hidden defences, stay on the server and are only revealed when the match ends.
+
+The file layout and the API routes are listed in the Portuguese section above; file and folder names are the same.
+
+## 🔑 Argon2id
+
+CrackLab stores passwords with **Argon2id**, winner of the Password Hashing Competition and recommended by OWASP for password storage.
+
+- Each password gets a 16-byte **random salt**.
+- Game parameters: `m = 1024 KiB`, `t = 2`, `p = 1`. They are lighter than the production minimum so a match responds quickly.
+- The game also shows OWASP's production baseline: `m = 19456 KiB` (19 MiB), `t = 2`, `p = 1`.
+- The result uses the standard format: `$argon2id$v=19$m=1024,t=2,p=1$<salt>$<hash>`.
+
+### How the attack is simulated
+
+The game does **not** test real combinations. It:
+
+1. Measures how long this computer takes to compute one Argon2id hash (and one SHA-256).
+2. Works out the password's search space (alphabet size to the power of the length), discounting weak patterns such as sequences, repeats and keyboard rows.
+3. Assumes an attacker with many machines and estimates how long they would need.
+4. Compares the result with a simulated 30-day attack window.
+
+The **"What if it were another hash?"** comparison shows that the same password would fall far faster if it were stored with unsalted SHA-256. That is why passwords use slow, memory-hard hashes.
+
+## 🛡️ CrackLab's own security
+
+Even though it runs locally, the server was written with care:
+
+- Listens on `127.0.0.1` only by default.
+- Checks the `Host` header (protection against DNS rebinding).
+- Requires `Content-Type: application/json` on POSTs, which makes the browser ask for permission before another site can call the API.
+- Serves only files from the `web/` folder and refuses paths with `..`, `//` or hidden files.
+- Sends `Content-Security-Policy` and other security headers.
+- The interface builds text with `textContent`, never by injecting HTML.
+- Limits request size, simultaneous connections and open matches.
 
 ## 🐉 Inspiration: THC-Hydra
 
-<p align="center">
-  <img src="assets/hydra_logo.png" alt="THC-Hydra logo" width="150">
-</p>
-
-One of CrackLab's conceptual references is **THC-Hydra**, a well-known tool in penetration testing and security auditing.
-
-Hydra is used in authorised authentication assessments across different network services, including SSH, FTP, HTTP and other protocols.
-
-CrackLab uses this reference as inspiration to study the logic behind systematic password discovery attempts.
-
-However, there is a fundamental difference between the projects:
+One of CrackLab's conceptual references is **THC-Hydra**, a well-known tool in penetration testing and security auditing. Hydra is used in authorised authentication assessments against network services such as SSH, FTP and HTTP.
 
 | THC-Hydra | CrackLab |
 |---|---|
-| Authentication auditing tool | Educational project |
-| Interacts with network services | Runs locally |
-| Used in authorised assessments | Simulates attempts within the programme |
-| Supports different protocols | Uses its own brute-force model |
+| Authentication auditing tool | Educational game |
+| Interacts with network services | Runs only on your computer |
+| Used in authorised testing | Simulates attacks with models and estimates |
+| Supports many protocols | Teaches the concepts behind four kinds of attack |
 
-The aim is not to replace professional tools, but to provide a simple environment for studying fundamental authentication security concepts.
+CrackLab is not meant to replace professional tools, but to offer a safe environment to understand how attacks work and how to defend against them.
 
 ## 🧩 Development challenges and evolution
 
-CrackLab's development involved several stages of implementation, problem investigation and code restructuring.
+**Version 2.1 (terminal)**
 
-**1. Communication between modules**
+1. **Communication between modules:** the first structure used separate programs and `system()` calls. It was reorganised into a single executable.
+2. **Modularisation:** separate files for settings, languages, profiles, brute force and scoreboard.
+3. **Internationalisation:** the language system grew to 14 options.
+4. **ANSI colours:** a visual identity in the terminal.
+5. **Hashing:** DJB2 was replaced by a hand-written SHA-256 implementation.
 
-One important stage was restructuring the initial implementation, which used separate programmes and files and `system()` calls for communication.
+Screenshots of the terminal version are in the Portuguese section above.
 
-This approach caused difficulties with keyboard input and inter-process communication.
+**Version 3.0 (web)**
 
-The solution was to reorganise the project into a single executable, using functions and structures to share information between the modules.
-
-**2. Modularisation**
-
-As the project grew, it became necessary to separate responsibilities into different files.
-
-Dedicated modules were added for configuration, languages, profiles, brute force and scoring.
-
-This change made the structure more organised and easier to maintain.
-
-**3. Internationalisation**
-
-The initial language system evolved into one with 14 available options.
-
-This required organising messages by identifiers, allowing different modules to use translations consistently.
-
-**4. Colour system**
-
-The implementation of ANSI colours brought a more organised visual identity to the terminal.
-
-Separating the definitions into their own module also made it easier to standardise messages.
-
-**5. Hash algorithm evolution**
-
-An important change was replacing the DJB2 algorithm with a custom implementation of SHA-256.
-
-This evolution provided an opportunity to study a widely used cryptographic algorithm, working with binary operations, data blocks, constants and compression functions.
-
-It also required careful handling of bytes and the algorithm's internal structure.
-
-**6. Difficulty settings**
-
-The difficulty system evolved into four levels, allowing the preparation time for matches to vary.
-
-**7. Organisation and maintenance**
-
-The project's growth required reviewing the code organisation, improving separation of responsibilities and keeping the documentation aligned with the implementation.
-
-These challenges contributed to the architecture's development and helped build a stronger understanding of C programming and cybersecurity concepts.
+1. **Connecting C and the browser:** a hand-written HTTP server in C, with one thread per connection and a JSON API, without external dependencies.
+2. **Argon2id:** integration of the reference implementation and an attack model based on the measured hash speed.
+3. **Four modes, two sides:** each mode has its own rules and bot, with the secrets kept on the server.
+4. **Social engineering:** branching conversations, a randomly chosen impostor and a suspicion level that depends on the bot's level.
+5. **16 languages and RTL:** texts in JSON with regional variants, and a layout that mirrors in Arabic.
 
 ## 🚀 Future updates
 
-CrackLab will continue to evolve as development and learning progress.
+- [ ] Automated tests for the simulations and the API.
+- [ ] More conversations and disguises in social engineering.
+- [ ] Two-player mode (Victim against Invader).
+- [ ] Native Windows support (today, through WSL).
+- [ ] New modes, such as email phishing and password reuse.
 
-Future versions may include:
+These items are possibilities, not features available today.
 
-- [ ] Develop a graphical interface.
-- [ ] Implement a visual password-strength indicator.
-- [ ] Improve the presentation of statistics.
-- [ ] Enhance the configuration system.
-- [ ] Implement automated tests for SHA-256.
-- [ ] Improve simulation time control and limits.
-- [ ] Improve code organisation and maintainability.
-- [ ] Explore additional educational password analysis techniques.
+## ⚠️ Limitations
 
-These items represent possible future developments and are not features currently available in the project.
+- CrackLab is an educational project. It does not attack anyone's accounts, servers or services.
+- Brute force, SQL injection and DoS use simplified models; the numbers are for comparison, not for auditing real systems.
+- The game's Argon2id parameters are lighter than production ones so a match responds quickly.
+- The social engineering conversations are fixed scripts, not a language model.
+- The server is meant to run on your own computer, not to be exposed to the internet.
 
-## 🛡️ Security and limitations
-
-CrackLab was developed exclusively for educational purposes.
-
-Some important technical limitations:
-
-- It does not attack external accounts or services.
-- It does not establish connections to servers.
-- It does not use real user credentials.
-- It does not replace professional auditing tools.
-- The brute-force engine works within the limits defined in the implementation.
-- Automatically generated bot passwords have characteristics defined by the programme.
-- Password evaluation uses length and character variety, rather than a complete security audit.
-- Time estimates depend on the observed execution speed and the parameters used in the simulation.
-- The SHA-256 implementation is used as part of the educational model, not as a complete authentication system.
-
-### 🔐 About SHA-256
-
-The project uses its own implementation of the **SHA-256** algorithm, which belongs to the SHA-2 family.
-
-SHA-256 produces a 256-bit cryptographic digest, or 32 bytes, regardless of the input size.
-
-Unlike DJB2, SHA-256 was designed for cryptographic applications and offers substantially stronger security properties for data integrity and verification.
-
-However, an important distinction must be made:
-
-**SHA-256 alone is not an appropriate solution for password storage in real applications.**
-
-Because it is a fast algorithm, attempts can be calculated at high speed. For secure password storage, algorithms specifically designed to be deliberately more computationally expensive are recommended, such as:
-
-- Argon2id.
-- bcrypt.
-- scrypt.
-
-Other important mechanisms include individual salts, rate limiting, multi-factor authentication and appropriate authentication policies.
-
-**CrackLab's purpose is to learn, experiment and understand. Not to compromise systems.**
+**CrackLab's goal is to learn, experiment and understand. Not to compromise systems.**
 
 ## 📚 Technical documentation
 
-In addition to this README, the project includes technical reports in Brazilian Portuguese and British English.
+Besides this README, the project has technical reports for version 2.1:
 
 | Document | Language |
 |---|---|
-| [`CrackLab_Relatorio_PT-BR_v2_1.pdf`](Documentation/CrackLab_Relatorio_V2_1_PT-BR.pdf) | 🇧🇷 Brazilian Portuguese |
-| [`CrackLab_Report_EN-UK_v2_1.pdf`](Documentation/CrackLab_Relatorio_V2_1_PT-BR.pdf) | 🇬🇧 British English |
-
-The reports provide additional information about development, architecture, implemented features and the project's technical aspects.
+| [`CrackLab_Relatorio_V2_1_PT-BR.pdf`](Documentation/CrackLab_Relatorio_V2_1_PT-BR.pdf) | 🇧🇷 Brazilian Portuguese |
+| [`CrackLab_Report_V2_1_EN-GB.pdf`](Documentation/CrackLab_Report_V2_1_EN-GB.pdf) | 🇬🇧 British English |
 
 ## 🤖 Artificial Intelligence
 
-Artificial Intelligence was used as a supporting tool during CrackLab's development.
+Artificial Intelligence was used as a support tool while developing CrackLab: building and reviewing code, investigating problems, translations and documentation.
 
-Its use involved assistance with the construction and review of the code base, problem investigation, implementation analysis and documentation.
-
-The development process also involved studying, analysing, correcting, testing and manually improving the code.
-
-AI use is documented transparently as part of the development process.
+The process also involved study, analysis, fixes, testing and manual improvement of the code. The use of AI is documented transparently as part of development.
 
 ## 👨‍💻 Credits
 
-A project developed for the **Cybermota** repository, focusing on learning C programming and cybersecurity concepts.
+Project developed for the **Cybermota** repository, focused on learning C programming and cybersecurity concepts.
 
 **Development:** Udinocraft / Cybermota
 
----
-
-<p align="center">
-  <strong>CrackLab | Cybermota</strong>
-  <br>
-  Break passwords. Understand security.
-</p>
+**Third parties:** Argon2 (reference implementation, CC0 / Apache 2.0) and the Chakra Petch font (SIL Open Font License).

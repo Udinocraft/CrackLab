@@ -99,7 +99,8 @@ export function fmtTempo(seg, aprox = true) {
   else if (seg < ANO) txt = t('tempo.d', { n: fmtNum(seg / D, 1) });
   else {
     const anos = seg / ANO;
-    txt = t('tempo.anos', { n: anos < 1e6 ? fmtNum(anos, anos < 10 ? 1 : 0) : fmtPotencia(Math.log10(anos)) });
+    if (anos >= 1e6) return t('tempo.anos', { n: fmtPotencia(Math.log10(anos)) }); // ja traz "≈"
+    txt = t('tempo.anos', { n: fmtNum(anos, anos < 10 ? 1 : 0) });
   }
   return aprox ? t('tempo.aprox', { t: txt }) : txt;
 }
