@@ -110,7 +110,7 @@ async function vitima(ctx) {
     limpar(status).append(
       el('span', {}, t('ds.onda', { n: onda, t: s.totalOndas })),
       el('span', {}, t('ds.orcamento'), ' ', el('b', {}, String(sobra))),
-      media !== undefined ? el('span', {}, t('ds.media'), ' ', el('b', {}, pct(media))) : null);
+      media !== undefined ? el('span', {}, t('ds.media'), ' ', el('b', {}, pct(media))) : '');
 
     limpar(blocoIntel);
     if (intel.nivel === 0) {
@@ -214,7 +214,7 @@ async function invasor(ctx) {
     limpar(status).append(
       el('span', {}, t('ds.onda', { n: onda, t: s.totalOndas })),
       el('span', {}, t('ds.i.pontos'), ' ', el('b', {}, String(s.pontos - usados()))),
-      media !== undefined ? el('span', {}, t('ds.media'), ' ', el('b', {}, pct(media))) : null);
+      media !== undefined ? el('span', {}, t('ds.media'), ' ', el('b', {}, pct(media))) : '');
     limpar(controles);
     for (const v of VETORES) {
       const saida = el('output', { 'aria-live': 'polite' }, String(aloc[v]));

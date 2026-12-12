@@ -257,8 +257,10 @@ O navegador só mostra as telas. Toda a lógica (senhas, hashes, sorteios, quem 
 
 ```text
 CrackLab/
-├── assets/                 Logos e capturas de tela do README
-├── Documentation/          Relatórios técnicos (PT-BR e EN-GB)
+├── assets/                 Logos e capturas de tela (README e relatórios em assets/docs/)
+├── Documentation/          Relatórios técnicos em Markdown
+│   ├── Portuguese-BR/      Claude-Code.md, Codigo.md, HTTP.md, Vercel.md
+│   └── English-UK/         Claude-Code.md, Code.md, HTTP.md, Vercel.md
 ├── Dockerfile              Imagem do servidor para hospedagem
 ├── render.yaml             Blueprint do Render (servidor em C via Docker)
 └── CrackLab/
@@ -399,12 +401,14 @@ Esses itens são possibilidades, não funcionalidades já disponíveis.
 
 ## 📚 Documentação técnica
 
-Além deste README, o projeto tem relatórios técnicos da versão 2.1:
+Além deste README, a versão 3.0 tem quatro relatórios técnicos, com tabelas, diagramas e capturas de tela, em dois idiomas:
 
-| Documento | Idioma |
-|---|---|
-| [`CrackLab_Relatorio_V2_1_PT-BR.pdf`](Documentation/CrackLab_Relatorio_V2_1_PT-BR.pdf) | 🇧🇷 Português Brasileiro |
-| [`CrackLab_Report_V2_1_EN-GB.pdf`](Documentation/CrackLab_Report_V2_1_EN-GB.pdf) | 🇬🇧 Inglês Britânico |
+| Relatório | Assunto | 🇧🇷 Português Brasileiro | 🇬🇧 Inglês Britânico |
+|---|---|---|---|
+| Código | Back-end em C, front-end, os quatro modos e suas regras, idiomas e testes | [`Codigo.md`](Documentation/Portuguese-BR/Codigo.md) | [`Code.md`](Documentation/English-UK/Code.md) |
+| HTTP | O servidor HTTP em C, segurança e a referência completa da API | [`HTTP.md`](Documentation/Portuguese-BR/HTTP.md) | [`HTTP.md`](Documentation/English-UK/HTTP.md) |
+| Vercel | Publicação: Vercel, Render, Docker e Google | [`Vercel.md`](Documentation/Portuguese-BR/Vercel.md) | [`Vercel.md`](Documentation/English-UK/Vercel.md) |
+| Claude Code | A contribuição do agente de IA no projeto | [`Claude-Code.md`](Documentation/Portuguese-BR/Claude-Code.md) | [`Claude-Code.md`](Documentation/English-UK/Claude-Code.md) |
 
 ## 🤖 Inteligência Artificial
 
@@ -722,12 +726,14 @@ These items are possibilities, not features available today.
 
 ## 📚 Technical documentation
 
-Besides this README, the project has technical reports for version 2.1:
+Besides this README, version 3.0 has four technical reports, with tables, diagrams and screenshots, in two languages:
 
-| Document | Language |
-|---|---|
-| [`CrackLab_Relatorio_V2_1_PT-BR.pdf`](Documentation/CrackLab_Relatorio_V2_1_PT-BR.pdf) | 🇧🇷 Brazilian Portuguese |
-| [`CrackLab_Report_V2_1_EN-GB.pdf`](Documentation/CrackLab_Report_V2_1_EN-GB.pdf) | 🇬🇧 British English |
+| Report | Subject | 🇬🇧 British English | 🇧🇷 Brazilian Portuguese |
+|---|---|---|---|
+| Code | C back end, front end, the four modes and their rules, languages and testing | [`Code.md`](Documentation/English-UK/Code.md) | [`Codigo.md`](Documentation/Portuguese-BR/Codigo.md) |
+| HTTP | The C HTTP server, security and the full API reference | [`HTTP.md`](Documentation/English-UK/HTTP.md) | [`HTTP.md`](Documentation/Portuguese-BR/HTTP.md) |
+| Vercel | Deployment: Vercel, Render, Docker and Google | [`Vercel.md`](Documentation/English-UK/Vercel.md) | [`Vercel.md`](Documentation/Portuguese-BR/Vercel.md) |
+| Claude Code | The AI agent's contribution to the project | [`Claude-Code.md`](Documentation/English-UK/Claude-Code.md) | [`Claude-Code.md`](Documentation/Portuguese-BR/Claude-Code.md) |
 
 ## 🤖 Artificial Intelligence
 
