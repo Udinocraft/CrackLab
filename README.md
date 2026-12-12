@@ -127,7 +127,7 @@ Depois de cada partida dá para jogar de novo, trocar de lado ou escolher outro 
 | 🇺🇸 en-US | Inglês Americano |
 | 🇬🇧 en-GB | Inglês Britânico |
 | 🇪🇸 es | Espanhol (Espanha) |
-| 🇦🇷🇨🇴🇨🇱🇪🇨🇺🇾🇳🇮🇬🇹🇨🇺🇲🇽 es-419 | Espanhol Latino-Americano **(novo)** |
+| 🇦🇷🇨🇴🇨🇱🇪🇨🇺🇾🇳🇮🇬🇹🇨🇺🇲🇽🇭🇳🇻🇪 es-419 | Espanhol Latino-Americano **(novo)** |
 | 🇸🇦 ar | Árabe **(novo, layout RTL)** |
 | 🇨🇳 zh | Chinês |
 | 🇫🇷 fr | Francês |
@@ -527,7 +527,7 @@ After each match you can play again, switch sides or pick another attack. The sc
 | 🇺🇸 en-US | American English |
 | 🇬🇧 en-GB | British English |
 | 🇪🇸 es | Spanish (Spain) |
-| 🌎 es-419 | Latin American Spanish **(new)** |
+| 🇦🇷🇨🇴🇨🇱🇪🇨🇺🇾🇳🇮🇬🇹🇨🇺🇲🇽🇭🇳🇻🇪 es-419 | Latin American Spanish **(new)** |
 | 🇸🇦 ar | Arabic **(new, RTL layout)** |
 | 🇨🇳 zh | Chinese |
 | 🇫🇷 fr | French |
