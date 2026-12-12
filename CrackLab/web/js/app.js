@@ -265,7 +265,7 @@ async function trocarIdioma(codigo) {
   await carregarIdioma(codigo);
   localStorage.setItem('cracklab.idioma', codigo);
   aplicarTextos();
-  document.title = t('app.titulo');
+  document.title = t('app.tituloPagina');
   atualizarPlacar();
 }
 
