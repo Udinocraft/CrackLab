@@ -5,7 +5,6 @@ services:
     name: cracklab-api
     runtime: docker
     plan: free
-    dockerContext: ./CrackLab
     dockerfilePath: ./CrackLab/Dockerfile
+    dockerContext: ./CrackLab
     healthCheckPath: /api/estado
-    autoDeploy: true
