@@ -3,7 +3,35 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>CrackLab</title>
+  <title>CrackLab — jogo educativo de cibersegurança</title>
+  <meta name="description" content="Jogo educativo de cibersegurança: jogue como vítima ou invasor em simulações de força bruta, SQL injection, DoS e engenharia social. Grátis, no navegador, em 16 idiomas.">
+  <link rel="canonical" href="https://cracklab-two.vercel.app/">
+  <meta name="theme-color" content="#101C30">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="CrackLab">
+  <meta property="og:locale" content="pt_BR">
+  <meta property="og:title" content="CrackLab — jogo educativo de cibersegurança">
+  <meta property="og:description" content="Jogo educativo de cibersegurança: jogue como vítima ou invasor em simulações de força bruta, SQL injection, DoS e engenharia social. Grátis, no navegador, em 16 idiomas.">
+  <meta property="og:url" content="https://cracklab-two.vercel.app/">
+  <meta property="og:image" content="https://cracklab-two.vercel.app/img/compartilhar.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Tela inicial do CrackLab: escolha entre jogar como vítima ou como invasor.">
+  <meta name="twitter:card" content="summary_large_image">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    "name": "CrackLab",
+    "url": "https://cracklab-two.vercel.app/",
+    "description": "Jogo educativo de cibersegurança: jogue como vítima ou invasor em simulações de força bruta, SQL injection, DoS e engenharia social. Grátis, no navegador, em 16 idiomas.",
+    "applicationCategory": "EducationalApplication",
+    "genre": "Educational game",
+    "operatingSystem": "Any",
+    "inLanguage": ["pt-BR", "pt-PT", "en-US", "en-GB", "es-419", "es", "fr", "de", "it", "nl", "sv", "ru", "ar", "zh", "ja", "ko"],
+    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "BRL" }
+  }
+  </script>
   <link rel="icon" href="img/icone.svg" type="image/svg+xml">
   <link rel="stylesheet" href="css/app.css">
   <script type="module" src="js/app.js"></script>
@@ -29,7 +57,19 @@
     </nav>
   </header>
 
-  <main id="conteudo" tabindex="-1"></main>
+  <main id="conteudo" tabindex="-1">
+    <section class="bloco">
+      <h1>CrackLab</h1>
+      <p>Jogo educativo de cibersegurança. Escolha um lado, vítima ou invasor, e aprenda como funcionam quatro ataques comuns e as defesas contra eles:</p>
+      <ul>
+        <li><strong>Força bruta:</strong> crie uma senha forte protegida com Argon2id, ou tente adivinhar a senha de um bot antes do tempo acabar.</li>
+        <li><strong>SQL injection:</strong> escolha as defesas de um formulário de login, ou descubra qual técnica passa por elas.</li>
+        <li><strong>Negação de serviço (DoS):</strong> mantenha um site no ar durante um pico de tráfego, ou tente derrubá-lo.</li>
+        <li><strong>Engenharia social:</strong> desconfie de mensagens suspeitas, ou convença um bot a revelar um código.</li>
+      </ul>
+      <p>Tudo é simulado e serve só para aprender a se defender. Funciona no navegador, sem instalar nada, em 16 idiomas.</p>
+    </section>
+  </main>
 
   <div class="aviso-erro" id="aviso-erro" role="alert" hidden></div>
 </body>

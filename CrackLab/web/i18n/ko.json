@@ -1,5 +1,6 @@
 {
   "app.titulo": "CrackLab",
+  "app.tituloPagina": "CrackLab — 사이버 보안 교육 게임",
   "nav.pular": "본문으로 건너뛰기",
   "nav.placar": "점수",
   "nav.config": "설정",
