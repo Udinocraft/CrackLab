@@ -72,6 +72,7 @@
   "fim.menu": "Choose another attack",
   "erro.titulo": "Server offline",
   "erro.servidor": "Could not reach the CrackLab server. Check that the cracklab program is running and reload the page.",
+  "erro.acordando": "Waking up the server… this can take up to a minute.",
   "erro.geral": "That action failed. Try again.",
   "tempo.menos1s": "less than 1 second",
   "tempo.s": "{n} seconds",

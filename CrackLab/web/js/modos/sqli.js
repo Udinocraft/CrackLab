@@ -36,7 +36,7 @@ function resultado(venceu, texto) {
 
 async function vitima(ctx) {
   const { main } = ctx;
-  const s = await api.post('/api/sqli/vitima/iniciar', { usuario: ctx.usuario });
+  const s = await api.post('/api/sqli/vitima/iniciar', { usuario: ctx.usuario, dificuldade: ctx.estado.dificuldade });
   let est = { rodada: s.rodada, totalRodadas: s.totalRodadas, orcamento: s.orcamento, integridade: s.integridade, integridadeMax: s.integridadeMax, ativas: s.ativas };
   const selecionadas = new Set();
 
@@ -114,7 +114,7 @@ async function vitima(ctx) {
     desenhar();
 
     if (r.fim) {
-      ctx.atualizarPlacar(r.placar);
+      ctx.registrarPartida(r.partida);
       relogio.no.remove();
       botao.remove();
       coluna.prepend(resultado(r.venceu, t(r.venceu ? 'sq.v.venceu' : 'sq.v.perdeu')));
@@ -134,7 +134,7 @@ async function vitima(ctx) {
 
 async function invasor(ctx) {
   const { main } = ctx;
-  const s = await api.post('/api/sqli/invasor/iniciar', { usuario: ctx.usuario });
+  const s = await api.post('/api/sqli/invasor/iniciar', { usuario: ctx.usuario, dificuldade: ctx.estado.dificuldade });
   let tentativas = s.tentativas;
   let reveladas = new Set();
   const testadas = new Set();
@@ -207,7 +207,7 @@ async function invasor(ctx) {
     desenhar();
 
     if (r.fim) {
-      ctx.atualizarPlacar(r.placar);
+      ctx.registrarPartida(r.partida);
       relogio.no.remove();
       recon.remove();
       lista.querySelectorAll('button').forEach((b) => { b.disabled = true; });

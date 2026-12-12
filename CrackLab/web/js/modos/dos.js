@@ -76,7 +76,7 @@ function vetoresInfo() {
 
 async function vitima(ctx) {
   const { main } = ctx;
-  const s = await api.post('/api/dos/vitima/iniciar', { usuario: ctx.usuario });
+  const s = await api.post('/api/dos/vitima/iniciar', { usuario: ctx.usuario, dificuldade: ctx.estado.dificuldade });
   let intel = s.intel;
   let onda = s.ondaAtual;
   const escolhidas = new Set();
@@ -156,7 +156,7 @@ async function vitima(ctx) {
     mediaAtual = r.media;
 
     if (r.fim) {
-      ctx.atualizarPlacar(r.placar);
+      ctx.registrarPartida(r.partida);
       relogio.no.remove();
       botao.remove();
       desenhar(mediaAtual);
@@ -182,7 +182,7 @@ async function vitima(ctx) {
 
 async function invasor(ctx) {
   const { main } = ctx;
-  const s = await api.post('/api/dos/invasor/iniciar', { usuario: ctx.usuario });
+  const s = await api.post('/api/dos/invasor/iniciar', { usuario: ctx.usuario, dificuldade: ctx.estado.dificuldade });
   let onda = s.ondaAtual;
   const aloc = [4, 3, 3];
   let ocupado = false;
@@ -245,7 +245,7 @@ async function invasor(ctx) {
       }))));
 
     if (r.fim) {
-      ctx.atualizarPlacar(r.placar);
+      ctx.registrarPartida(r.partida);
       relogio.no.remove();
       botao.remove();
       desenhar(r.media);

@@ -4,6 +4,7 @@
 import { api, quandoFalhar } from './api.js';
 import { IDIOMAS, carregarIdioma, idiomaAtual, t, aplicarTextos } from './i18n.js';
 import { el, limpar, icone } from './ui.js';
+import * as placar from './placar.js';
 import * as forca from './modos/forca.js';
 import * as sqli from './modos/sqli.js';
 import * as dos from './modos/dos.js';
@@ -27,6 +28,7 @@ const app = {
 // ------------------------------- utilidades -------------------------------
 
 function mostrarErro(codigo) {
+  if (app.iniciando) return; // durante a espera inicial a tela ja explica
   const caixa = document.getElementById('aviso-erro');
   caixa.textContent = t(codigo === 'sem_servidor' ? 'erro.servidor' : 'erro.geral');
   caixa.hidden = false;
@@ -35,10 +37,8 @@ function mostrarErro(codigo) {
 }
 quandoFalhar(mostrarErro);
 
-export function atualizarPlacar(placar) {
-  if (!placar) return;
-  if (app.estado) app.estado.placar = placar;
-  const v = placar.pontosVitima, i = placar.pontosInvasor;
+function atualizarPlacar(p = placar.resumo()) {
+  const v = p.pontosVitima, i = p.pontosInvasor;
   const total = v + i;
   const pct = total ? (v / total) * 100 : 50;
   document.getElementById('pontos-vitima').textContent = v;
@@ -133,7 +133,10 @@ function jogar(modo, lado) {
     lado,
     estado: app.estado,
     usuario: app.usuario,
-    atualizarPlacar,
+    registrarPartida: (partida) => {
+      placar.registrarPartida(partida, app.usuario);
+      atualizarPlacar();
+    },
     definirLimpeza: (fn) => { app.limpeza = fn; },
     voltar: () => telaModos(lado),
     jogarDeNovo: () => jogar(modo, lado),
@@ -163,9 +166,9 @@ function telaConfig() {
   app.estado.dificuldades.forEach((d) => {
     opcoesDif.append(el('button', {
       type: 'button', role: 'radio', class: 'opcao-dif', 'aria-checked': String(d.id === dif),
-      onclick: async () => {
-        const novo = await api.post('/api/config', { dificuldade: d.id });
-        app.estado = novo;
+      onclick: () => {
+        app.estado.dificuldade = d.id;
+        localStorage.setItem('cracklab.dificuldade', String(d.id));
         telaConfig();
       },
     },
@@ -181,7 +184,6 @@ function telaConfig() {
       dir: i.rtl ? 'rtl' : 'ltr',
       onclick: async () => {
         await trocarIdioma(i.codigo);
-        api.post('/api/config', { idioma: i.codigo }).catch(() => {});
         telaConfig();
       },
     }, i.nome));
@@ -214,12 +216,12 @@ function telaConfig() {
   focarTitulo();
 }
 
-async function telaPlacar() {
+function telaPlacar() {
   sair();
   document.querySelector('[data-acao="placar"]').setAttribute('aria-current', 'page');
-  const dados = await api.get('/api/placar');
-  atualizarPlacar(dados.placar);
-  const p = dados.placar;
+  const p = placar.resumo();
+  const partidas = placar.ultimas(30);
+  atualizarPlacar(p);
   const total = p.vitorias + p.derrotas;
   const taxa = total ? Math.round((p.vitorias / total) * 100) : 0;
 
@@ -234,7 +236,7 @@ async function telaPlacar() {
     el('div', {}, el('b', {}, String(p.melhorSequencia)), el('span', {}, t('placar.melhorSeq'))));
 
   let corpo;
-  if (!dados.partidas.length) {
+  if (!partidas.length) {
     corpo = el('p', { class: 'texto-2' }, t('placar.vazio'));
   } else {
     const fmtData = new Intl.DateTimeFormat(idiomaAtual(), { dateStyle: 'short', timeStyle: 'short' });
@@ -242,7 +244,7 @@ async function telaPlacar() {
       el('thead', {}, el('tr', {},
         el('th', {}, t('placar.col.data')), el('th', {}, t('placar.col.lado')), el('th', {}, t('placar.col.ataque')),
         el('th', {}, t('placar.col.dif')), el('th', {}, t('placar.col.jogador')), el('th', {}, t('placar.col.resultado')))),
-      el('tbody', {}, dados.partidas.map((m) => el('tr', {},
+      el('tbody', {}, partidas.map((m) => el('tr', {},
         el('td', {}, fmtData.format(new Date(m.quando * 1000))),
         el('td', {}, el('span', { class: `tag-lado ${m.modo === 0 ? 'vit' : 'inv'}` }, t(m.modo === 0 ? 'lado.vitima' : 'lado.invasor'))),
         el('td', {}, t(`modo.${NOMES_ATAQUE[m.ataque] || 'fb'}`)),
@@ -264,29 +266,58 @@ async function trocarIdioma(codigo) {
   localStorage.setItem('cracklab.idioma', codigo);
   aplicarTextos();
   document.title = t('app.titulo');
-  if (app.estado) atualizarPlacar(app.estado.placar);
+  atualizarPlacar();
 }
 
 // ------------------------------- inicializacao -------------------------------
 
 document.querySelector('[data-acao="inicio"]').addEventListener('click', telaInicio);
 document.querySelector('[data-acao="config"]').addEventListener('click', telaConfig);
-document.querySelector('[data-acao="placar"]').addEventListener('click', () => telaPlacar().catch(() => {}));
+document.querySelector('[data-acao="placar"]').addEventListener('click', telaPlacar);
+
+// Quando hospedado, o servidor em C pode estar "dormindo" (planos
+// gratuitos desligam apos um tempo sem uso) e leva ate ~1 minuto para
+// acordar. Enquanto isso, tenta de novo e avisa o jogador.
+const ESPERA_MAX_MS = 120000;
+const INTERVALO_MS = 4000;
+
+async function buscarEstado() {
+  const inicio = Date.now();
+  let aviso = null;
+  while (true) {
+    try {
+      return await api.get('/api/estado');
+    } catch {
+      if (Date.now() - inicio > ESPERA_MAX_MS) throw new Error('sem_servidor');
+      if (!aviso) {
+        aviso = el('div', { class: 'bloco', role: 'status' }, el('p', {}, t('erro.acordando')));
+        main.append(aviso);
+      }
+      await new Promise((r) => setTimeout(r, INTERVALO_MS));
+    }
+  }
+}
 
 async function iniciar() {
+  app.iniciando = true;
+  await carregarIdioma(localStorage.getItem('cracklab.idioma') || 'pt-BR').catch(() => {});
+  aplicarTextos();
+  atualizarPlacar();
   let estado;
   try {
-    estado = await api.get('/api/estado');
+    estado = await buscarEstado();
   } catch {
-    await carregarIdioma(localStorage.getItem('cracklab.idioma') || 'pt-BR').catch(() => {});
-    aplicarTextos();
+    limpar(main);
     main.append(el('div', { class: 'bloco' }, el('h1', {}, t('erro.titulo')), el('p', {}, t('erro.servidor'))));
     return;
+  } finally {
+    app.iniciando = false;
   }
+  limpar(main);
+  const dif = Number(localStorage.getItem('cracklab.dificuldade'));
+  if (Number.isInteger(dif) && estado.dificuldades[dif]) estado.dificuldade = dif;
   app.estado = estado;
-  const salvo = localStorage.getItem('cracklab.idioma');
-  await trocarIdioma(salvo || estado.idioma || 'pt-BR');
-  atualizarPlacar(estado.placar);
+  await trocarIdioma(localStorage.getItem('cracklab.idioma') || 'pt-BR');
   telaInicio();
 }
 

@@ -216,7 +216,33 @@ gcc -std=c11 -O2 -pthread -ICrackLab/third_party/argon2/include -ICrackLab/third
 | `--web PASTA` | Indica onde está a pasta `web/`, se o programa não a encontrar sozinho |
 | `--host ENDEREÇO` | Endereço de escuta (padrão: `127.0.0.1`, só este computador) |
 
-O histórico das partidas é salvo em `cracklab_historico.txt`, na pasta onde o programa foi executado. Nome do jogador, idioma e dificuldade ficam guardados no navegador.
+O placar, as últimas partidas, o nome do jogador, o idioma e a dificuldade ficam guardados no navegador. Rodando no próprio computador, o servidor também grava um histórico em `cracklab_historico.txt`, na pasta onde o programa foi executado.
+
+### Publicando na internet (Vercel + Render)
+
+O CrackLab pode ficar online com a interface na **Vercel** e o servidor em C no **Render**:
+
+```text
+Navegador ──► Vercel (pasta CrackLab/web, arquivos estáticos)
+                 │  /api/*  (rewrite, mesmo domínio)
+                 ▼
+              Render (Docker: servidor em C, modo público)
+```
+
+O servidor em C guarda as partidas em andamento na memória, então ele precisa de um processo que fique ligado. Por isso ele vai para o Render, e não para as funções da Vercel, que desligam entre um pedido e outro.
+
+1. **Servidor no Render.** No painel do Render, escolha *New → Blueprint* e aponte para este repositório. O arquivo `render.yaml` cria o serviço `cracklab-api` a partir do `Dockerfile` da raiz (plano gratuito).
+2. **Endereço do servidor.** Copie a URL que o Render der ao serviço (algo como `https://cracklab-api.onrender.com`) e coloque no `destination` do arquivo `CrackLab/web/vercel.json`.
+3. **Interface na Vercel.** Importe o repositório na Vercel com **Root Directory** `CrackLab/web`, sem framework e sem comando de build. Cada push na `main` publica de novo.
+
+No modo público (`--host 0.0.0.0`, usado pelo Dockerfile) o servidor lê a porta da variável `PORT`, aceita qualquer domínio no cabeçalho `Host` e não grava nada em disco: cada jogador tem o próprio placar no navegador, e a dificuldade escolhida vai junto com cada partida. No plano gratuito do Render o servidor dorme depois de uns 15 minutos sem uso; na primeira visita a página mostra "Ligando o servidor…" e espera até ele acordar, o que pode levar perto de um minuto.
+
+Para testar o container no próprio computador:
+
+```bash
+docker build -t cracklab .
+docker run -p 8080:8080 cracklab
+```
 
 ## 🗂️ Arquitetura
 
@@ -224,7 +250,7 @@ O histórico das partidas é salvo em `cracklab_historico.txt`, na pasta onde o 
 Navegador (HTML + CSS + JavaScript)
         │  fetch() com JSON
         ▼
-Servidor HTTP local em C  ──►  regras e simulações  ──►  Argon2id, placar
+Servidor HTTP em C  ──►  regras e simulações  ──►  Argon2id
 ```
 
 O navegador só mostra as telas. Toda a lógica (senhas, hashes, sorteios, quem venceu) fica no back-end em C. Os segredos de cada partida, como a senha do bot, o impostor e as defesas escondidas, ficam no servidor e só são revelados quando a partida termina.
@@ -233,6 +259,8 @@ O navegador só mostra as telas. Toda a lógica (senhas, hashes, sorteios, quem 
 CrackLab/
 ├── assets/                 Logos e capturas de tela do README
 ├── Documentation/          Relatórios técnicos (PT-BR e EN-GB)
+├── Dockerfile              Imagem do servidor para hospedagem
+├── render.yaml             Blueprint do Render (servidor em C via Docker)
 └── CrackLab/
     ├── CMakeLists.txt
     ├── Servidor.c          main(): opções de linha de comando e início do servidor
@@ -240,7 +268,7 @@ CrackLab/
     ├── Api.c / .h          Rotas /api/... e sessões das partidas
     ├── Json.c / .h         Leitura e escrita de JSON
     ├── Config.c / .h       Dificuldades e tempos
-    ├── Placar.c / .h       Placar e histórico (cracklab_historico.txt)
+    ├── Placar.c / .h       Histórico local (cracklab_historico.txt)
     ├── Hash.c / .h         Argon2id (e SHA-256 para comparação)
     ├── Sha256.c / .h       Implementação própria do SHA-256
     ├── Aleatorio.c / .h    Números aleatórios do sistema
@@ -251,8 +279,9 @@ CrackLab/
     ├── third_party/argon2/ Implementação de referência do Argon2 (CC0 / Apache 2.0)
     └── web/
         ├── index.html
+        ├── vercel.json     Rewrite /api/* para o Render e cabeçalhos de segurança
         ├── css/app.css
-        ├── js/             app.js, api.js, ui.js, i18n.js e modos/
+        ├── js/             app.js, api.js, ui.js, i18n.js, placar.js e modos/
         ├── i18n/           Um arquivo JSON por idioma
         ├── fonts/          Chakra Petch (licença OFL)
         └── img/
@@ -262,13 +291,13 @@ CrackLab/
 
 | Rota | Função |
 |---|---|
-| `GET /api/estado` | Dificuldades, configuração atual e parâmetros do Argon2id |
-| `GET /api/placar` | Placar e últimas partidas |
-| `POST /api/config` | Muda a dificuldade |
+| `GET /api/estado` | Dificuldades e parâmetros do Argon2id |
 | `POST /api/fb/...` | Força bruta (vítima e invasor) |
 | `POST /api/sqli/...` | SQL injection (vítima e invasor) |
 | `POST /api/dos/...` | DoS (vítima e invasor) |
 | `POST /api/se/...` | Engenharia social (vítima e invasor) |
+
+O início de cada partida recebe a dificuldade escolhida no navegador. Quando a partida termina, a resposta traz o objeto `partida` (lado, ataque, dificuldade, resultado), que o navegador soma ao placar.
 
 ## 🔑 Argon2id
 
@@ -295,7 +324,7 @@ A comparação **"E se fosse outro hash?"** mostra que a mesma senha cairia muit
 Mesmo sendo local, o servidor foi escrito com cuidado:
 
 - Escuta só em `127.0.0.1` por padrão.
-- Confere o cabeçalho `Host` (proteção contra DNS rebinding).
+- Confere o cabeçalho `Host` (proteção contra DNS rebinding) quando roda só neste computador.
 - Exige `Content-Type: application/json` nos POSTs, o que força o navegador a pedir permissão antes de outro site conseguir chamar a API.
 - Serve só arquivos da pasta `web/` e recusa caminhos com `..`, `//` ou arquivos ocultos.
 - Envia `Content-Security-Policy` e outros cabeçalhos de segurança.
@@ -565,7 +594,33 @@ gcc -std=c11 -O2 -pthread -ICrackLab/third_party/argon2/include -ICrackLab/third
 | `--web FOLDER` | Points to the `web/` folder if the program cannot find it by itself |
 | `--host ADDRESS` | Listening address (default: `127.0.0.1`, this computer only) |
 
-Match history is saved to `cracklab_historico.txt` in the folder the program runs from. Player name, language and difficulty are kept in the browser.
+The scoreboard, recent matches, player name, language and difficulty are kept in the browser. When it runs on your own computer, the server also writes a history file, `cracklab_historico.txt`, in the folder the program runs from.
+
+### Publishing online (Vercel + Render)
+
+CrackLab can go online with the interface on **Vercel** and the C server on **Render**:
+
+```text
+Browser ──► Vercel (CrackLab/web folder, static files)
+               │  /api/*  (rewrite, same domain)
+               ▼
+            Render (Docker: C server, public mode)
+```
+
+The C server keeps matches in progress in memory, so it needs a process that stays running. That is why it goes to Render rather than to Vercel Functions, which shut down between requests.
+
+1. **Server on Render.** In the Render dashboard, choose *New → Blueprint* and point it at this repository. The `render.yaml` file creates the `cracklab-api` service from the root `Dockerfile` (free plan).
+2. **Server address.** Copy the URL Render gives the service (something like `https://cracklab-api.onrender.com`) into the `destination` of `CrackLab/web/vercel.json`.
+3. **Interface on Vercel.** Import the repository into Vercel with **Root Directory** `CrackLab/web`, no framework and no build command. Every push to `main` publishes again.
+
+In public mode (`--host 0.0.0.0`, used by the Dockerfile) the server reads its port from the `PORT` variable, accepts any domain in the `Host` header and writes nothing to disk: each player has their own scoreboard in the browser, and the chosen difficulty travels with each match. On Render's free plan the server sleeps after about 15 minutes without use; on the first visit the page shows "Waking up the server…" and waits for it, which can take close to a minute.
+
+To try the container on your own computer:
+
+```bash
+docker build -t cracklab .
+docker run -p 8080:8080 cracklab
+```
 
 ## 🗂️ Architecture
 
@@ -573,7 +628,7 @@ Match history is saved to `cracklab_historico.txt` in the folder the program run
 Browser (HTML + CSS + JavaScript)
         │  fetch() with JSON
         ▼
-Local HTTP server in C  ──►  rules and simulations  ──►  Argon2id, scoreboard
+HTTP server in C  ──►  rules and simulations  ──►  Argon2id
 ```
 
 The browser only draws the screens. All the logic (passwords, hashes, random draws, who won) lives in the C back-end. Each match's secrets, such as the bot's password, the impostor and the hidden defences, stay on the server and are only revealed when the match ends.
@@ -605,7 +660,7 @@ The **"What if it were another hash?"** comparison shows that the same password 
 Even though it runs locally, the server was written with care:
 
 - Listens on `127.0.0.1` only by default.
-- Checks the `Host` header (protection against DNS rebinding).
+- Checks the `Host` header (protection against DNS rebinding) when running on this computer only.
 - Requires `Content-Type: application/json` on POSTs, which makes the browser ask for permission before another site can call the API.
 - Serves only files from the `web/` folder and refuses paths with `..`, `//` or hidden files.
 - Sends `Content-Security-Policy` and other security headers.

@@ -72,6 +72,7 @@
   "fim.menu": "Elegir otro ataque",
   "erro.titulo": "Servidor apagado",
   "erro.servidor": "No se pudo conectar con el servidor de CrackLab. Revisa que el programa cracklab esté en ejecución y recarga la página.",
+  "erro.acordando": "Encendiendo el servidor… esto puede tardar hasta un minuto.",
   "erro.geral": "Algo salió mal en esa acción. Inténtalo de nuevo.",
   "tempo.menos1s": "menos de 1 segundo",
   "tempo.s": "{n} segundos",

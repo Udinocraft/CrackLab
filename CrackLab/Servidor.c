@@ -9,6 +9,13 @@
  *   ./cracklab                 -> http://127.0.0.1:8080
  *   ./cracklab --porta 9000
  *   ./cracklab --web /caminho/para/web
+ *   ./cracklab --host 0.0.0.0  -> modo publico (hospedagem): aceita
+ *                                 conexoes de fora e nao grava o
+ *                                 historico em arquivo (o placar
+ *                                 fica no navegador de cada jogador)
+ *
+ * A porta tambem pode vir da variavel de ambiente PORT (padrao das
+ * hospedagens, como o Render).
  *
  * Depois e so abrir o endereco mostrado no navegador.
  * ---------------------------------------------------------
@@ -17,7 +24,6 @@
 #define _POSIX_C_SOURCE 200809L
 #include "Http.h"
 #include "Api.h"
-#include "Placar.h"
 #include "ForcaBruta.h"
 
 #include <stdio.h>
@@ -51,6 +57,8 @@ static const char *achar_pasta_web(const char *escolhida) {
 int main(int argc, char **argv) {
     int porta = 8080;
     const char *host = "127.0.0.1";
+    const char *portaAmbiente = getenv("PORT");
+    if (portaAmbiente && *portaAmbiente) porta = atoi(portaAmbiente);
     const char *web = NULL;
 
     for (int i = 1; i < argc; i++) {
@@ -75,8 +83,9 @@ int main(int argc, char **argv) {
     printf("  Argon2id (t=2, m=1 MiB): %.0f hashes/s por nucleo\n", fb_taxa_argon_local());
     printf("  SHA-256 (comparacao)   : %.0f hashes/s por nucleo\n", fb_taxa_sha_local());
 
-    placar_carregar();
-    api_iniciar();
+    int local = strcmp(host, "127.0.0.1") == 0;
+    api_iniciar(local);
+    if (!local) printf("\nModo publico: aceitando conexoes em %s. O placar fica no navegador de cada jogador.\n", host);
 
     printf("\nInterface: pasta %s\n", pasta);
     printf("Abra no navegador:  http://%s:%d\n", strcmp(host, "127.0.0.1") == 0 ? "localhost" : host, porta);

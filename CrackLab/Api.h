@@ -16,7 +16,9 @@
  * ---------------------------------------------------------
  */
 
-void api_iniciar(void);
+/* salvarHistorico: 1 no modo local (grava cracklab_historico.txt),
+   0 no modo publico (cada jogador guarda o placar no navegador). */
+void api_iniciar(int salvarHistorico);
 void api_tratar(const Requisicao *req, Resposta *resp);
 
 #endif /* API_H */
