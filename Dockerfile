@@ -1,7 +1,7 @@
 # Servidor do CrackLab (back-end em C) para hospedagem em container,
-# por exemplo no Render. Contexto de build: a pasta CrackLab/.
+# por exemplo no Render. Contexto de build: a raiz do repositorio.
 #
-#   docker build -t cracklab CrackLab
+#   docker build -t cracklab .
 #   docker run -p 8080:8080 cracklab
 #
 # A porta vem da variavel PORT (o Render define sozinho). O servidor roda
@@ -13,7 +13,7 @@ RUN apt-get update \
  && apt-get install -y --no-install-recommends gcc libc6-dev cmake make \
  && rm -rf /var/lib/apt/lists/*
 WORKDIR /src
-COPY . .
+COPY CrackLab/ .
 RUN cmake -S . -B build -DCMAKE_BUILD_TYPE=Release \
  && cmake --build build -j"$(nproc)"
 
@@ -21,7 +21,7 @@ FROM ubuntu:24.04
 RUN useradd --system --no-create-home --shell /usr/sbin/nologin cracklab
 WORKDIR /app
 COPY --from=build /src/build/cracklab /app/cracklab
-COPY web /app/web
+COPY CrackLab/web /app/web
 USER cracklab
 ENV PORT=8080
 EXPOSE 8080

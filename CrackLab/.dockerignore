@@ -1,7 +1,0 @@
-build/
-cmake-build-*/
-.idea/
-*.o
-cracklab
-cracklab_*.txt
-web/vercel.json

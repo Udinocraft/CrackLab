@@ -231,7 +231,7 @@ Navegador ──► Vercel (pasta CrackLab/web, arquivos estáticos)
 
 O servidor em C guarda as partidas em andamento na memória, então ele precisa de um processo que fique ligado. Por isso ele vai para o Render, e não para as funções da Vercel, que desligam entre um pedido e outro.
 
-1. **Servidor no Render.** No painel do Render, escolha *New → Blueprint* e aponte para este repositório. O arquivo `render.yaml` cria o serviço `cracklab-api` a partir do `CrackLab/Dockerfile` (plano gratuito).
+1. **Servidor no Render.** No painel do Render, escolha *New → Blueprint* e aponte para este repositório. O arquivo `render.yaml` cria o serviço `cracklab-api` a partir do `Dockerfile` da raiz (plano gratuito).
 2. **Endereço do servidor.** Copie a URL que o Render der ao serviço (algo como `https://cracklab-api.onrender.com`) e coloque no `destination` do arquivo `CrackLab/web/vercel.json`.
 3. **Interface na Vercel.** Importe o repositório na Vercel com **Root Directory** `CrackLab/web`, sem framework e sem comando de build. Cada push na `main` publica de novo.
 
@@ -240,7 +240,7 @@ No modo público (`--host 0.0.0.0`, usado pelo Dockerfile) o servidor lê a port
 Para testar o container no próprio computador:
 
 ```bash
-docker build -t cracklab CrackLab
+docker build -t cracklab .
 docker run -p 8080:8080 cracklab
 ```
 
@@ -259,10 +259,10 @@ O navegador só mostra as telas. Toda a lógica (senhas, hashes, sorteios, quem 
 CrackLab/
 ├── assets/                 Logos e capturas de tela do README
 ├── Documentation/          Relatórios técnicos (PT-BR e EN-GB)
+├── Dockerfile              Imagem do servidor para hospedagem
 ├── render.yaml             Blueprint do Render (servidor em C via Docker)
 └── CrackLab/
     ├── CMakeLists.txt
-    ├── Dockerfile          Imagem do servidor para hospedagem
     ├── Servidor.c          main(): opções de linha de comando e início do servidor
     ├── Http.c / .h         Servidor HTTP: sockets, threads, arquivos estáticos
     ├── Api.c / .h          Rotas /api/... e sessões das partidas
@@ -609,7 +609,7 @@ Browser ──► Vercel (CrackLab/web folder, static files)
 
 The C server keeps matches in progress in memory, so it needs a process that stays running. That is why it goes to Render rather than to Vercel Functions, which shut down between requests.
 
-1. **Server on Render.** In the Render dashboard, choose *New → Blueprint* and point it at this repository. The `render.yaml` file creates the `cracklab-api` service from `CrackLab/Dockerfile` (free plan).
+1. **Server on Render.** In the Render dashboard, choose *New → Blueprint* and point it at this repository. The `render.yaml` file creates the `cracklab-api` service from the root `Dockerfile` (free plan).
 2. **Server address.** Copy the URL Render gives the service (something like `https://cracklab-api.onrender.com`) into the `destination` of `CrackLab/web/vercel.json`.
 3. **Interface on Vercel.** Import the repository into Vercel with **Root Directory** `CrackLab/web`, no framework and no build command. Every push to `main` publishes again.
 
@@ -618,7 +618,7 @@ In public mode (`--host 0.0.0.0`, used by the Dockerfile) the server reads its p
 To try the container on your own computer:
 
 ```bash
-docker build -t cracklab CrackLab
+docker build -t cracklab .
 docker run -p 8080:8080 cracklab
 ```
 

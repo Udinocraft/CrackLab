@@ -1,0 +1,9 @@
+.git/
+assets/
+Documentation/
+**/build/
+**/cmake-build-*/
+**/.idea/
+**/*.o
+**/cracklab_*.txt
+CrackLab/web/vercel.json
