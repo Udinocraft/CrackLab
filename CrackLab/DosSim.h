@@ -80,4 +80,11 @@ DosOnda ds_vitima_onda(DosJogo *j, const int *defesas, int qtd, int atrasado);
 /* Invasor joga uma onda com a alocacao de pontos [volume, protocolo, aplicacao]. */
 DosOnda ds_invasor_onda(DosJogo *j, const int *alocacao, int atrasado);
 
+/* Pecas do modelo, usadas tambem pelo modo Administrador. */
+DosOnda ds_rodar_onda(const double *ataque, const int *defesas, double multCapacidade);
+/* Reparte 'total' entre os vetores, com 'foco' recebendo a maior parte. */
+void ds_distribuir_ataque(double total, int foco, double *saida);
+/* Vetor que mais passa pelas defesas dadas. */
+int ds_vetor_mais_aberto(const int *defesas);
+
 #endif /* DOSSIM_H */

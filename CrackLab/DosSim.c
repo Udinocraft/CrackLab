@@ -38,8 +38,10 @@ int ds_vetor_principal(const DosJogo *j) {
     return m;
 }
 
-/* Roda os ticks de uma onda com ataque e defesas dados. */
-static DosOnda rodar_onda(const double *ataque, const int *defesas) {
+/* Roda os ticks de uma onda com ataque e defesas dados. A capacidade
+   base do servidor e multiplicada por 'multCapacidade' (modo
+   Administrador: linguagem mais ou menos eficiente). */
+DosOnda ds_rodar_onda(const double *ataque, const int *defesas, double multCapacidade) {
     DosOnda o;
     memset(&o, 0, sizeof(o));
     memcpy(o.ataque, ataque, sizeof(o.ataque));
@@ -51,7 +53,7 @@ static DosOnda rodar_onda(const double *ataque, const int *defesas) {
         for (int d = 0; d < DS_D_TOTAL; d++) if (defesas[d]) passa *= (1.0 - MITIGA[d][v]);
         resta[v] = ataque[v] * passa;
     }
-    double capacidade = CAPACIDADE_BASE * (defesas[DS_D_ESCALA] ? 1.8 : 1.0);
+    double capacidade = CAPACIDADE_BASE * multCapacidade * (defesas[DS_D_ESCALA] ? 1.8 : 1.0);
     double perdaLegit = (defesas[DS_D_DESAFIO] ? 0.12 : 0.0) + (defesas[DS_D_LIMITE] ? 0.04 : 0.0);
 
     double soma = 0.0;
@@ -76,25 +78,32 @@ static DosOnda rodar_onda(const double *ataque, const int *defesas) {
     return o;
 }
 
+int ds_vetor_mais_aberto(const int *defesas) {
+    int foco = 0;
+    double melhorPassa = -1.0;
+    for (int v = 0; v < DS_V_TOTAL; v++) {
+        double passa = PESO[v];
+        for (int d = 0; d < DS_D_TOTAL; d++) if (defesas[d]) passa *= (1.0 - MITIGA[d][v]);
+        if (passa > melhorPassa) { melhorPassa = passa; foco = v; }
+    }
+    return foco;
+}
+
+void ds_distribuir_ataque(double total, int foco, double *saida) {
+    double pesos[DS_V_TOTAL];
+    double soma = 0.0;
+    for (int v = 0; v < DS_V_TOTAL; v++) { pesos[v] = (v == foco ? 3.0 : 0.6 + aleatorio_real()); soma += pesos[v]; }
+    for (int v = 0; v < DS_V_TOTAL; v++) saida[v] = total * pesos[v] / soma;
+}
+
 /* Ataque do bot (modo vitima): forca cresce a cada onda; em Hard/Ultra
    ele muda o foco para o vetor que voce menos protegeu. */
 static void sortear_ataque(DosJogo *j, const int *defesasUltima) {
     static const double BASE[DIF_TOTAL] = { 110, 135, 155, 175 };
     double total = BASE[j->dif] * (1.0 + 0.12 * (j->onda - 1));
     int foco = aleatorio_int(DS_V_TOTAL);
-
-    if (defesasUltima && j->dif >= DIF_HARD) {
-        double melhorPassa = -1.0;
-        for (int v = 0; v < DS_V_TOTAL; v++) {
-            double passa = PESO[v];
-            for (int d = 0; d < DS_D_TOTAL; d++) if (defesasUltima[d]) passa *= (1.0 - MITIGA[d][v]);
-            if (passa > melhorPassa) { melhorPassa = passa; foco = v; }
-        }
-    }
-    double pesos[DS_V_TOTAL];
-    double soma = 0.0;
-    for (int v = 0; v < DS_V_TOTAL; v++) { pesos[v] = (v == foco ? 3.0 : 0.6 + aleatorio_real()); soma += pesos[v]; }
-    for (int v = 0; v < DS_V_TOTAL; v++) j->proximoAtaque[v] = total * pesos[v] / soma;
+    if (defesasUltima && j->dif >= DIF_HARD) foco = ds_vetor_mais_aberto(defesasUltima);
+    ds_distribuir_ataque(total, foco, j->proximoAtaque);
 }
 
 void ds_iniciar(DosJogo *j, Dificuldade d, int modoInvasor) {
@@ -132,7 +141,7 @@ DosOnda ds_vitima_onda(DosJogo *j, const int *defesas, int qtd, int atrasado) {
             ativas[d] = 1;
         }
     }
-    o = rodar_onda(j->proximoAtaque, ativas);
+    o = ds_rodar_onda(j->proximoAtaque, ativas, 1.0);
     fechar_onda(j, &o);
     if (!j->fim) sortear_ataque(j, ativas);
     return o;
@@ -200,7 +209,7 @@ DosOnda ds_invasor_onda(DosJogo *j, const int *alocacao, int atrasado) {
 
     int ativas[DS_D_TOTAL];
     bot_defende(j, ativas);
-    o = rodar_onda(ataque, ativas);
+    o = ds_rodar_onda(ataque, ativas, 1.0);
     for (int v = 0; v < DS_V_TOTAL; v++) j->ultimaAlocacao[v] = pts[v];
     fechar_onda(j, &o);
     return o;
