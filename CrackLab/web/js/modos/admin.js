@@ -193,9 +193,14 @@ function montar(ctx) {
 
 async function assistir(ctx) {
   const cfg = { site: escolha.site, ling: escolha.ling, ataques: escolha.ataques.slice(), aposta: escolha.aposta };
+  // Tela que pediu a partida. Se o jogador saiu dela enquanto o servidor
+  // respondia (servidor lento ou acordando), a resposta e descartada: nao
+  // pode apagar nem desenhar por cima da tela para onde ele foi.
+  const telaDoPedido = ctx.main.firstElementChild;
   const r = await api.post('/api/adm/partida', {
     usuario: ctx.usuario, site: cfg.site, linguagem: cfg.ling, ataques: cfg.ataques, aposta: cfg.aposta,
   });
+  if (!telaDoPedido || !ctx.main.contains(telaDoPedido)) return;
   // O servidor ja decidiu e guardou a partida: entra no placar mesmo que
   // o jogador saia antes do fim da animacao.
   ctx.registrarPartida(r.partida);
