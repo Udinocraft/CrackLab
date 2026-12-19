@@ -83,6 +83,7 @@ export function icone(nome) {
     se: [svg('rect', { x: 14, y: 5, width: 20, height: 38, rx: 4 }), svg('path', { d: 'M21 37h6' }), svg('path', { d: 'M5 16c3-4 3-8 0-12M43 16c-3-4-3-8 0-12' })],
     escudo: [svg('path', { d: 'M24 5 9 11v12c0 10 6 17 15 20 9-3 15-10 15-20V11z' }), svg('path', { d: 'M17 24l5 5 9-10' })],
     alvo: [svg('circle', { cx: 24, cy: 24, r: 17 }), svg('circle', { cx: 24, cy: 24, r: 9 }), svg('path', { d: 'M24 2v10M24 36v10M2 24h10M36 24h10' })],
+    olho: [svg('path', { d: 'M3 24s8-13 21-13 21 13 21 13-8 13-21 13S3 24 3 24z' }), svg('circle', { cx: 24, cy: 24, r: 6 })],
   };
   return svg('svg', a, formas[nome] || []);
 }

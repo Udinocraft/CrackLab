@@ -1021,6 +1021,34 @@ static void escrever_ataque_adm(Json *j, const AdResultado *a) {
     json_fecha_obj(j);
 }
 
+static void escrever_tracos(Json *j, const char *chave, int ling) {
+    json_abre_obj(j, chave);
+    json_int(j, "desempenho", ad_traco(ling, AD_T_DESEMPENHO));
+    json_int(j, "bancoSeguro", ad_traco(ling, AD_T_BANCO));
+    json_int(j, "senhas", ad_traco(ling, AD_T_SENHAS));
+    json_fecha_obj(j);
+}
+
+/* Tabelas para a tela de montar o confronto (etiquetas de adequacao). */
+static void rota_adm_catalogo(Resposta *r) {
+    Json j;
+    json_iniciar(&j);
+    json_abre_obj(&j, NULL);
+    json_abre_arr(&j, "adequacao");
+    for (int s = 0; s < AD_S_TOTAL; s++) {
+        json_abre_arr(&j, NULL);
+        for (int l = 0; l < AD_L_TOTAL; l++) json_int(&j, NULL, ad_adequacao(s, l));
+        json_fecha_arr(&j);
+    }
+    json_fecha_arr(&j);
+    json_abre_arr(&j, "tracos");
+    for (int l = 0; l < AD_L_TOTAL; l++) escrever_tracos(&j, NULL, l);
+    json_fecha_arr(&j);
+    json_int(&j, "maxAtaques", AD_MAX_ATAQUES);
+    json_fecha_obj(&j);
+    enviar_json(r, &j, 200);
+}
+
 /* Bot vitima x bot invasor numa chamada so: o navegador recebe o
    roteiro inteiro e anima. Sem dificuldade: o equilibrio vem do site,
    da linguagem e das defesas que o bot vitima compra. */
@@ -1061,11 +1089,7 @@ static void rota_adm_partida(const Requisicao *req, Resposta *r) {
     json_int(&j, "site", cfg.site);
     json_int(&j, "linguagem", cfg.ling);
     json_int(&j, "adequacao", p->adequacao);
-    json_abre_obj(&j, "tracos");
-    json_int(&j, "desempenho", ad_traco(cfg.ling, AD_T_DESEMPENHO));
-    json_int(&j, "bancoSeguro", ad_traco(cfg.ling, AD_T_BANCO));
-    json_int(&j, "senhas", ad_traco(cfg.ling, AD_T_SENHAS));
-    json_fecha_obj(&j);
+    escrever_tracos(&j, "tracos", cfg.ling);
     json_int(&j, "orcamento", p->orcamento);
     json_int(&j, "gasto", p->gasto);
     json_abre_arr(&j, "defesas");
@@ -1141,6 +1165,7 @@ void api_tratar(const Requisicao *req, Resposta *r) {
     else if (post && !strcmp(c, "/api/se/invasor/iniciar")) rota_se_invasor_iniciar(req, r);
     else if (post && !strcmp(c, "/api/se/invasor/responder")) rota_se_invasor_responder(req, r);
     else if (post && !strcmp(c, "/api/adm/partida")) rota_adm_partida(req, r);
+    else if (get && !strcmp(c, "/api/adm/catalogo")) rota_adm_catalogo(r);
 
     else erro(r, 404, "rota");
 }

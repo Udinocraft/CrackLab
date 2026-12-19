@@ -9,6 +9,7 @@ import * as forca from './modos/forca.js';
 import * as sqli from './modos/sqli.js';
 import * as dos from './modos/dos.js';
 import * as social from './modos/social.js';
+import * as admin from './modos/admin.js';
 
 const MODOS = [
   { id: 'fb', modulo: forca },
@@ -17,6 +18,8 @@ const MODOS = [
   { id: 'se', modulo: social, semTempo: true },
 ];
 const NOMES_ATAQUE = ['fb', 'sqli', 'dos', 'se'];
+const LADO_DO_MODO = ['lado.vitima', 'lado.invasor', 'lado.admin'];
+const TAG_LADO = ['vit', 'inv', 'adm'];
 
 const main = document.getElementById('conteudo');
 const app = {
@@ -59,7 +62,7 @@ function tempoDificuldade(d) {
 
 function sair() {
   if (app.limpeza) { try { app.limpeza(); } catch { /* ok */ } app.limpeza = null; }
-  document.body.classList.remove('lado-invasor');
+  document.body.classList.remove('lado-invasor', 'lado-admin');
   document.querySelectorAll('.nav button').forEach((b) => b.removeAttribute('aria-current'));
   limpar(main);
   window.scrollTo(0, 0);
@@ -75,7 +78,7 @@ function focarTitulo() {
 function telaInicio() {
   sair();
   const lado = (id, titulo, desc, simbolo) => el('button', {
-    class: `lado lado-${id}`, type: 'button', onclick: () => telaModos(id),
+    class: `lado lado-${id}`, type: 'button', onclick: () => (id === 'admin' ? telaAdmin() : telaModos(id)),
   },
   el('span', { class: 'lado-simbolo' }, icone(simbolo)),
   el('h2', {}, titulo),
@@ -88,7 +91,8 @@ function telaInicio() {
       el('p', {}, t('inicio.sub'))),
     el('div', { class: 'lados' },
       lado('vitima', t('lado.vitima'), t('lado.vitima.desc'), 'escudo'),
-      lado('invasor', t('lado.invasor'), t('lado.invasor.desc'), 'alvo')),
+      lado('invasor', t('lado.invasor'), t('lado.invasor.desc'), 'alvo'),
+      lado('admin', t('lado.admin'), t('lado.admin.desc'), 'olho')),
     el('p', { class: 'dica-inicio' }, t('inicio.dica', {
       dif: nomeDificuldade(app.estado.dificuldade),
     })),
@@ -154,6 +158,32 @@ function jogar(modo, lado) {
     console.error(e);
     mostrarErro(e && e.codigo);
     telaModos(lado);
+  });
+}
+
+// Modo Administrador: bot x bot, o jogador so assiste (e pode apostar).
+// Sem dificuldade: o modulo cuida das proprias telas.
+function telaAdmin() {
+  sair();
+  document.body.classList.add('lado-admin');
+  const ctx = {
+    main,
+    lado: 'admin',
+    estado: app.estado,
+    usuario: app.usuario,
+    registrarPartida: (partida) => {
+      placar.registrarPartida(partida, app.usuario);
+      atualizarPlacar();
+    },
+    definirLimpeza: (fn) => { app.limpeza = fn; },
+    inicio: telaInicio,
+    focarTitulo,
+    mostrarErro,
+  };
+  admin.iniciar(ctx).catch((e) => {
+    console.error(e);
+    mostrarErro(e && e.codigo);
+    telaInicio();
   });
 }
 
@@ -246,11 +276,13 @@ function telaPlacar() {
         el('th', {}, t('placar.col.dif')), el('th', {}, t('placar.col.jogador')), el('th', {}, t('placar.col.resultado')))),
       el('tbody', {}, partidas.map((m) => el('tr', {},
         el('td', {}, fmtData.format(new Date(m.quando * 1000))),
-        el('td', {}, el('span', { class: `tag-lado ${m.modo === 0 ? 'vit' : 'inv'}` }, t(m.modo === 0 ? 'lado.vitima' : 'lado.invasor'))),
-        el('td', {}, t(`modo.${NOMES_ATAQUE[m.ataque] || 'fb'}`)),
-        el('td', {}, nomeDificuldade(m.dificuldade)),
+        el('td', {}, el('span', { class: `tag-lado ${TAG_LADO[m.modo]}` }, t(LADO_DO_MODO[m.modo]))),
+        el('td', {}, (m.modo === 2 ? m.ataques : [m.ataque]).map((a) => t(`modo.${NOMES_ATAQUE[a] || 'fb'}`)).join(' + ')),
+        el('td', {}, m.modo === 2 ? '—' : nomeDificuldade(m.dificuldade)),
         el('td', {}, m.usuario),
-        el('td', { class: m.venceu ? 'v' : 'd' }, t(m.venceu ? 'placar.vitoria' : 'placar.derrota'))))));
+        m.venceu === null
+          ? el('td', { class: 'n' }, t('placar.semAposta'))
+          : el('td', { class: m.venceu ? 'v' : 'd' }, t(m.venceu ? 'placar.vitoria' : 'placar.derrota'))))));
   }
 
   main.append(

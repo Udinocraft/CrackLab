@@ -124,6 +124,19 @@ class TestAdministrador(unittest.TestCase):
                 self.assertFalse(a["sucesso"])
         self.assertGreater(vistos, 0)
 
+    def test_catalogo_bate_com_a_partida(self):
+        c = self.srv.get("/api/adm/catalogo")
+        self.assertEqual(len(c["adequacao"]), 6)
+        self.assertTrue(all(len(linha) == 9 and set(linha) <= {0, 1, 2} for linha in c["adequacao"]))
+        self.assertEqual(len(c["tracos"]), 9)
+        for site in range(6):
+            for ling in range(9):
+                with self.subTest(site=site, ling=ling):
+                    r = self.jogar(site, ling, (DOS,))
+                    self.assertEqual(r["adequacao"], c["adequacao"][site][ling])
+                    self.assertEqual(r["tracos"], c["tracos"][ling])
+        self.assertEqual(c["maxAtaques"], 2)
+
     def test_linguagem_ideal_ajuda(self):
         def vitorias_vitima(ling):
             return sum(not self.jogar(BANCO, ling, (SQLI,))["invasorVenceu"] for _ in range(300)) / 300
