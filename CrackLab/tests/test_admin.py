@@ -137,6 +137,20 @@ class TestAdministrador(unittest.TestCase):
                     self.assertEqual(r["tracos"], c["tracos"][ling])
         self.assertEqual(c["maxAtaques"], 2)
 
+    def test_textos_da_tela_em_todos_os_idiomas(self):
+        """Os textos da interface do modo (ad.*) existem em cada idioma completo."""
+        completos = idiomas_completos()
+        chaves = sorted(k for k in completos["pt-BR"]
+                        if k.startswith("ad.") or k.startswith("lado.admin") or k == "placar.semAposta")
+        self.assertGreater(len(chaves), 100)
+        for codigo, textos in completos.items():
+            with self.subTest(idioma=codigo):
+                self.assertEqual([c for c in chaves if c not in textos], [])
+                params = re.compile(r"\{(\w+)\}")
+                trocados = [c for c in chaves if c in textos
+                            and set(params.findall(textos[c])) != set(params.findall(completos["pt-BR"][c]))]
+                self.assertEqual(trocados, [])
+
     def test_linguagem_ideal_ajuda(self):
         def vitorias_vitima(ling):
             return sum(not self.jogar(BANCO, ling, (SQLI,))["invasorVenceu"] for _ in range(300)) / 300

@@ -406,7 +406,7 @@ main { padding: clamp(20px, 4vw, 48px) clamp(16px, 4vw, 40px) 80px; max-width: 1
 .cod.bom { color: #8FF0C6; }
 .cod.ruim { color: #FFB3B5; background: rgba(255, 93, 98, .12); }
 .terminal { height: 340px; overflow: auto; padding: 12px 14px; font-family: var(--fonte-mono); font-size: .82rem; line-height: 1.55; color: #C9D6EA; }
-.term-linha { white-space: pre-wrap; overflow-wrap: anywhere; }
+.term-linha { white-space: pre-wrap; overflow-wrap: anywhere; unicode-bidi: plaintext; }
 .term-linha.cmd { color: #FFFFFF; }
 .term-linha.ok { color: var(--defesa); }
 .term-linha.mal { color: var(--ataque); font-weight: 600; }
