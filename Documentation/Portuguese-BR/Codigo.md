@@ -23,7 +23,7 @@
 
 ## 1. Visão geral
 
-O CrackLab é um jogo educativo de cibersegurança. O jogador escolhe um **lado** (Vítima ou Invasor) e um **ataque** (Força bruta, SQL injection, DoS ou Engenharia social). Tudo é **simulado**: nenhum ataque real é executado, nenhuma consulta SQL é montada e nenhum tráfego de rede é gerado contra terceiros.
+O CrackLab é um jogo educativo de cibersegurança. O jogador escolhe um **lado** (Vítima ou Invasor) e um **ataque** (Força bruta, SQL injection, DoS ou Engenharia social). Há ainda um terceiro lado, **Administrador**, em que o jogador só monta o confronto e assiste bot contra bot. Tudo é **simulado**: nenhum ataque real é executado, nenhuma consulta SQL é montada e nenhum tráfego de rede é gerado contra terceiros.
 
 A versão 3.0 trocou a interface de terminal das versões 1.x e 2.x por uma **interface web**. O código em C continua sendo o coração do projeto: ele virou um **servidor HTTP** que guarda as regras, os segredos e o estado de cada partida.
 
@@ -31,11 +31,11 @@ A versão 3.0 trocou a interface de terminal das versões 1.x e 2.x por uma **in
 |---|---|
 | Linguagem do back-end | C11 (POSIX: sockets e pthreads) |
 | Linguagem do front-end | HTML5, CSS3 e JavaScript (módulos ES, sem framework e sem etapa de build) |
-| Código C próprio | 3.576 linhas em 25 arquivos (`.c` e `.h`) |
-| JavaScript | 1.816 linhas em 9 módulos |
-| CSS | 415 linhas |
+| Código C próprio | 4.236 linhas em 27 arquivos (`.c` e `.h`) |
+| JavaScript | 2.630 linhas em 11 módulos |
+| CSS | 499 linhas |
 | Biblioteca de terceiros | Implementação de referência do Argon2 (CC0 / Apache 2.0), em `third_party/argon2/` |
-| Idiomas | 16, com 559 chaves de texto por idioma completo |
+| Idiomas | 16, com 814 chaves de texto por idioma completo |
 | Dependências em tempo de execução | Nenhuma além da libc e das pthreads |
 
 <p align="center"><img src="../../assets/docs/pt-BR/inicio.png" alt="Tela inicial do CrackLab com a escolha entre Vítima e Invasor" width="800"></p>
@@ -109,6 +109,8 @@ CrackLab/                       (raiz do repositório)
     ├── SqlSim.c / .h           SQL injection: técnicas × defesas
     ├── DosSim.c / .h           DoS: modelo de carga × capacidade
     ├── EngSocial.c / .h        Engenharia social: conversas, impostor e suspeita
+    ├── AdminSim.c / .h         Lado Administrador: orçamento, compras e ataques bot × bot
+    ├── tests/                  Testes da API em Python (unittest, sem dependências)
     ├── third_party/argon2/     Argon2 (referência) + BLAKE2b
     └── web/
         ├── index.html          Página única (inclui metadados de SEO)
@@ -116,7 +118,7 @@ CrackLab/                       (raiz do repositório)
         ├── robots.txt / sitemap.xml
         ├── css/app.css
         ├── js/                 app.js, api.js, ui.js, i18n.js, placar.js
-        │   └── modos/          forca.js, sqli.js, dos.js, social.js
+        │   └── modos/          forca.js, sqli.js, dos.js, social.js, admin.js, admin-codigo.js
         ├── i18n/               Um arquivo JSON por idioma (16)
         ├── fonts/              Chakra Petch (licença OFL)
         └── img/                Ícone e imagem de compartilhamento
@@ -132,7 +134,7 @@ CrackLab/                       (raiz do repositório)
 |---|---:|---|---|
 | `Servidor.c` | 96 | Ponto de entrada. Lê `--porta`, `--web`, `--host` e a variável `PORT`, mede a velocidade do Argon2id e inicia o servidor. | `main`, `achar_pasta_web` |
 | `Http.c` | 342 | Servidor HTTP/1.1: aceita conexões, lê a requisição, serve arquivos de `web/` e repassa `/api/...` para a API. Detalhes no [relatório HTTP](HTTP.md). | `http_servir`, `atender`, `servir_arquivo`, `caminho_seguro`, `host_permitido` |
-| `Api.c` | 962 | Roteador da API, tabela de sessões, prazos e serialização das respostas. | `api_tratar`, `sessao_nova`, `sessao_achar`, `escrever_fim`, `rota_*` |
+| `Api.c` | 1171 | Roteador da API, tabela de sessões, prazos e serialização das respostas. | `api_tratar`, `sessao_nova`, `sessao_achar`, `escrever_fim`, `rota_*` |
 | `Json.c` | 238 | Escrita de JSON num buffer que cresce sozinho e leitura de campos do objeto raiz. | `json_abre_obj`, `json_str`, `json_ler_str`, `json_ler_arr_int` |
 | `Config.c` | 33 | Tabela de dificuldades. | `config_tempo_de`, `config_validar`, `config_mostrar_indicador_forca` |
 | `Hash.c` | 41 | Argon2id com salt aleatório e comparação em tempo constante. | `hash_criar`, `hash_verificar`, `hash_apagar` |
@@ -140,8 +142,9 @@ CrackLab/                       (raiz do repositório)
 | `Aleatorio.c` | 39 | Bytes e inteiros aleatórios lidos de `/dev/urandom` (seguros entre threads). | `aleatorio_bytes`, `aleatorio_int`, `aleatorio_real` |
 | `ForcaBruta.c` | 344 | Análise de senha, medição de taxas e simulação do ataque. | `fb_analisar`, `fb_simular`, `fb_avaliar_plano`, `fb_gerar_senha_bot` |
 | `SqlSim.c` | 179 | Jogo de estratégia do SQL injection. | `sq_vitima_rodada`, `sq_invasor_agir`, `sq_bloqueia` |
-| `DosSim.c` | 207 | Simulação de ondas de carga. | `ds_vitima_onda`, `ds_invasor_onda` |
+| `DosSim.c` | 216 | Simulação de ondas de carga. | `ds_vitima_onda`, `ds_invasor_onda`, `ds_rodar_onda`, `ds_distribuir_ataque`, `ds_vetor_mais_aberto` |
 | `EngSocial.c` | 193 | Regras das conversas, impostor, verificações e suspeita. | `se_vitima_responder`, `se_vitima_denunciar`, `se_invasor_responder` |
+| `AdminSim.c` | 306 | Lado Administrador: adequação de cada linguagem a cada site, orçamento, compra de defesas e os ataques do bot, reaproveitando as regras dos outros módulos. | `ad_jogar`, `ad_config_valida`, `ad_adequacao`, `ad_traco`, `ad_custo` |
 | `Placar.c` | 35 | Acrescenta uma linha por partida em `cracklab_historico.txt` (só no modo local). | `placar_registrar` |
 
 ### 4.2 Inicialização
@@ -261,10 +264,11 @@ Quando uma partida termina, a resposta da API inclui o objeto `partida`. O naveg
 
 | Campo | Significado |
 |---|---|
-| `modo` | 0 = Vítima, 1 = Invasor |
+| `modo` | 0 = Vítima, 1 = Invasor, 2 = Administrador |
 | `ataque` | 0 = Força bruta, 1 = SQL injection, 2 = DoS, 3 = Engenharia social |
-| `venceu` | O **jogador** venceu |
+| `venceu` | O **jogador** venceu. No Administrador: acertou a aposta; `null` quando não apostou |
 | `ataqueVenceu` | Lado vencedor: `true` dá ponto ao Invasor, `false` dá ponto à Vítima |
+| `ataques`, `aposta` | Só no Administrador: os ataques escolhidos (1 ou 2) e a aposta (-1 nenhuma, 0 vítima, 1 invasor). Aqui `dificuldade` vem como -1 |
 
 No modo local, o servidor também grava uma linha em `cracklab_historico.txt`:
 
@@ -280,6 +284,8 @@ v3|1797031937|1|1|3|0|0|0.0000|-
 │  └─ data/hora (Unix)
 └─ versão do formato
 ```
+
+No Administrador a linha usa `modo` 2, o primeiro ataque escolhido, dificuldade -1, "jogador venceu" = acertou a aposta (-1 sem aposta) e, em pontos, o orçamento gasto pela vítima.
 
 ---
 
@@ -448,6 +454,33 @@ Sinais de alerta registrados (bits): número novo, urgência, autoridade, pedido
 <p align="center"><img src="../../assets/docs/pt-BR/se_invasor.png" alt="Engenharia social, lado Invasor, escolha do disfarce" width="800"></p>
 <p align="center"><em>Figura 8 — Engenharia social, lado Invasor: escolha do disfarce.</em></p>
 
+### 5.5 Lado Administrador (bot × bot)
+
+O jogador não joga: escolhe o site da vítima (6 tipos), a linguagem (9), até 2 ataques diferentes e, se quiser, aposta em quem vence. A dificuldade das Configurações não vale aqui: os dois bots jogam no nível Ok. O servidor decide a partida inteira numa chamada (`POST /api/adm/partida`, em `AdminSim.c`) e devolve o roteiro; o navegador (`modos/admin.js`) só anima.
+
+**Adequação.** Cada par site × linguagem vale 0 (pouco indicada), 1 (boa) ou 2 (ideal). O orçamento de defesas é `8 + 3 × adequação + sorteio de 0 a 2`.
+
+**Traços da linguagem.** Cada linguagem tem três traços de 0 a 2, que mudam as regras dos ataques:
+
+| Traço | Efeito |
+|---|---|
+| Desempenho | Capacidade do servidor no DoS: ×0,75, ×1,0 ou ×1,3 |
+| Banco seguro | Custo das consultas parametrizadas: 6, 3 ou grátis |
+| Senhas | Custo do hash lento (Argon2id): 2, 1 ou grátis |
+
+**Compras da vítima.** Primeiro entram as defesas grátis; depois, uma lista de prioridade do tipo de site (cada item pode ser pulado com 15 % de chance, para variar as partidas); por fim, o que ainda couber no orçamento.
+
+**Ataques do bot.**
+
+| Ataque | Como é decidido |
+|---|---|
+| SQL injection | Um reconhecimento e até 4 tentativas com as regras de `SqlSim.c`; cada técnica evita as defesas já reveladas |
+| DoS | 3 ondas com as regras de `DosSim.c` e a capacidade multiplicada pelo desempenho; da segunda onda em diante o bot pode mirar o vetor mais aberto. Passa se a disponibilidade média ficar abaixo de 75 % |
+| Força bruta | Senha do administrador mais forte com a política de senha forte; tempo estimado com Argon2id ou SHA-256, conforme a compra; a 2FA barra a entrada mesmo com a senha quebrada |
+| Engenharia social | Nível de cuidado da vítima = 1 + treinamento + confirmação por outro canal; a conversa usa os textos do modo Invasor e mostra os dois celulares |
+
+O invasor vence se pelo menos um ataque passar. A rota `GET /api/adm/catalogo` entrega a tabela de adequação e os traços, que a tela de configuração mostra como etiquetas *ideal*, *boa* e *pouco indicada*. Configurações inválidas (site ou linguagem fora da faixa, 0 ou 3+ ataques, ataque repetido, aposta fora de -1 a 1) recebem `400 config`.
+
 ---
 
 ## 6. Front-end
@@ -466,15 +499,17 @@ Sinais de alerta registrados (bits): número novo, urgência, autoridade, pedido
 
 | Arquivo | Linhas | Responsabilidade |
 |---|---:|---|
-| `js/app.js` | 324 | Menu inicial, escolha de modo, configurações, tela de placar, inicialização e espera pelo servidor |
+| `js/app.js` | 356 | Menu inicial, escolha de modo, configurações, tela de placar, inicialização e espera pelo servidor |
 | `js/api.js` | 32 | Cliente da API: `api.get` e `api.post` (JSON), classe `ErroApi` |
-| `js/ui.js` | 88 | Utilidades de DOM: `el`, `svg`, `limpar`, `icone`, cronômetro `Relogio`, `reduzMovimento` |
+| `js/ui.js` | 89 | Utilidades de DOM: `el`, `svg`, `limpar`, `icone`, cronômetro `Relogio`, `reduzMovimento` |
 | `js/i18n.js` | 106 | Carrega idiomas, traduz chaves (`t`), formata números, potências e tempos |
-| `js/placar.js` | 65 | Placar do jogador no `localStorage` |
+| `js/placar.js` | 94 | Placar do jogador no `localStorage` |
 | `js/modos/forca.js` | 370 | Força bruta (Vítima e Invasor) |
 | `js/modos/sqli.js` | 226 | SQL injection |
 | `js/modos/dos.js` | 266 | DoS, incluindo o gráfico de carga em SVG |
 | `js/modos/social.js` | 339 | Engenharia social, incluindo o celular com conversas |
+| `js/modos/admin.js` | 533 | Lado Administrador: tela de configuração e a animação da partida (editor, terminal, gráfico do DoS e celulares) |
+| `js/modos/admin-codigo.js` | 214 | Trechos de código da rota de login em cada uma das 9 linguagens, mostrados no editor da vítima |
 
 ### 6.3 Inicialização da interface
 
@@ -508,7 +543,7 @@ Cada modo exporta `iniciar(ctx)`. O objeto `ctx` é montado por `jogar()` em `ap
 | Campo de `ctx` | Uso |
 |---|---|
 | `main` | Elemento `<main>` onde o modo desenha |
-| `lado` | `'vitima'` ou `'invasor'` |
+| `lado` | `'vitima'` ou `'invasor'` (o Administrador recebe um `ctx` próprio de `telaAdmin()`, com `main`, `estado`, `usuario`, `registrarPartida`, `definirLimpeza` e navegação) |
 | `estado` | Resposta de `/api/estado` (inclui `dificuldade` escolhida) |
 | `usuario` | Nome do jogador |
 | `registrarPartida(partida)` | Soma o resultado ao placar e atualiza o cabo de guerra |
@@ -521,12 +556,12 @@ Cada modo exporta `iniciar(ctx)`. O objeto `ctx` é montado por `jogar()` em `ap
 
 | Chave do `localStorage` | Conteúdo |
 |---|---|
-| `cracklab.partidas` | Lista das últimas **200** partidas (`quando`, `modo`, `ataque`, `dificuldade`, `venceu`, `ataqueVenceu`, `usuario`) |
+| `cracklab.partidas` | Lista das últimas **200** partidas (`quando`, `modo`, `ataque`, `dificuldade`, `venceu`, `ataqueVenceu`, `usuario`; no Administrador também `ataques` e `aposta`) |
 | `cracklab.dificuldade` | Id da dificuldade (0 a 3) |
 | `cracklab.idioma` | Código do idioma (ex.: `pt-BR`) |
 | `cracklab.usuario` | Nome do jogador |
 
-`placar.resumo()` calcula pontos da Vítima e do Invasor, vitórias, derrotas, sequência atual e melhor sequência. `placar.ultimas(30)` alimenta a tabela da tela de placar.
+`placar.resumo()` calcula pontos da Vítima e do Invasor, vitórias, derrotas, sequência atual e melhor sequência. Partidas do Administrador ficam fora do cabo de guerra; com aposta contam como vitória ou derrota, sem aposta (`venceu: null`) não contam. Partidas antigas, gravadas antes do Administrador existir, passam por `normalizar()` e continuam abrindo. `placar.ultimas(30)` alimenta a tabela da tela de placar.
 
 <p align="center"><img src="../../assets/docs/pt-BR/placar.png" alt="Tela de placar com vitórias, taxa de vitória, sequências e últimas partidas" width="800"></p>
 <p align="center"><em>Figura 10 — Placar e histórico, calculados no navegador.</em></p>
@@ -593,6 +628,8 @@ O `CMakeLists.txt` compila com `-Wall -Wextra` e não gera avisos. As opções d
 | Container | `docker build` + `docker run -e PORT=10000` | Servidor sobe e responde |
 | Ponta a ponta na internet | `GET https://cracklab-two.vercel.app/api/estado` | Resposta vinda do Render (`x-render-origin-server: Render`) |
 | Proteção do modo local | Pedido com `Host: evil.com` | `403` |
+| Testes da API | `python3 -m unittest discover -s CrackLab/tests` (sobe o servidor e chama as rotas): respostas da engenharia social por opção e o lado Administrador (configuração inválida, vencedor e aposta, coerência das conversas, chaves de texto, efeito da linguagem, 2FA, catálogo, textos em todos os idiomas) | Todos passam |
+| Lado Administrador no navegador | Playwright: partida animada em pt-BR com aposta, árabe com movimento reduzido, tela de 390 px, sair no meio da animação e placar antigo no `localStorage` | Sem erros no console; nada fica rodando depois de sair |
 
 ---
 

@@ -23,7 +23,7 @@
 
 ## 1. Overview
 
-CrackLab is an educational cybersecurity game. The player picks a **side** (Victim or Invader) and an **attack** (Brute force, SQL injection, DoS or Social engineering). Everything is **simulated**: no real attack is carried out, no SQL query is built and no network traffic is sent to anyone.
+CrackLab is an educational cybersecurity game. The player picks a **side** (Victim or Invader) and an **attack** (Brute force, SQL injection, DoS or Social engineering). There is also a third side, **Administrator**, where the player only sets up the match-up and watches bot versus bot. Everything is **simulated**: no real attack is carried out, no SQL query is built and no network traffic is sent to anyone.
 
 Version 3.0 replaced the terminal interface of versions 1.x and 2.x with a **web interface**. The C code is still the heart of the project: it became an **HTTP server** that holds the rules, the secrets and the state of every match.
 
@@ -31,11 +31,11 @@ Version 3.0 replaced the terminal interface of versions 1.x and 2.x with a **web
 |---|---|
 | Back-end language | C11 (POSIX: sockets and pthreads) |
 | Front-end language | HTML5, CSS3 and JavaScript (ES modules, no framework and no build step) |
-| Own C code | 3,576 lines in 25 files (`.c` and `.h`) |
-| JavaScript | 1,816 lines in 9 modules |
-| CSS | 415 lines |
+| Own C code | 4,236 lines in 27 files (`.c` and `.h`) |
+| JavaScript | 2,630 lines in 11 modules |
+| CSS | 499 lines |
 | Third-party library | Argon2 reference implementation (CC0 / Apache 2.0), in `third_party/argon2/` |
-| Languages | 16, with 559 text keys per full language |
+| Languages | 16, with 814 text keys per full language |
 | Run-time dependencies | None besides libc and pthreads |
 
 <p align="center"><img src="../../assets/docs/en-GB/inicio.png" alt="CrackLab home screen with the choice between Victim and Invader" width="800"></p>
@@ -111,6 +111,8 @@ CrackLab/                       (repository root)
     ├── SqlSim.c / .h           SQL injection: techniques × defences
     ├── DosSim.c / .h           DoS: load × capacity model
     ├── EngSocial.c / .h        Social engineering: chats, impostor and suspicion
+    ├── AdminSim.c / .h         Administrator side: budget, purchases and bot-versus-bot attacks
+    ├── tests/                  API tests in Python (unittest, no dependencies)
     ├── third_party/argon2/     Argon2 (reference) + BLAKE2b
     └── web/
         ├── index.html          Single page (includes SEO metadata)
@@ -118,7 +120,7 @@ CrackLab/                       (repository root)
         ├── robots.txt / sitemap.xml
         ├── css/app.css
         ├── js/                 app.js, api.js, ui.js, i18n.js, placar.js
-        │   └── modos/          forca.js, sqli.js, dos.js, social.js
+        │   └── modos/          forca.js, sqli.js, dos.js, social.js, admin.js, admin-codigo.js
         ├── i18n/               One JSON file per language (16)
         ├── fonts/              Chakra Petch (OFL licence)
         └── img/                Icon and social-sharing image
@@ -134,7 +136,7 @@ CrackLab/                       (repository root)
 |---|---:|---|---|
 | `Servidor.c` | 96 | Entry point. Reads `--porta`, `--web`, `--host` and the `PORT` variable, measures Argon2id speed and starts the server. | `main`, `achar_pasta_web` |
 | `Http.c` | 342 | HTTP/1.1 server: accepts connections, reads the request, serves files from `web/` and hands `/api/...` to the API. Details in the [HTTP report](HTTP.md). | `http_servir`, `atender`, `servir_arquivo`, `caminho_seguro`, `host_permitido` |
-| `Api.c` | 962 | API router, session table, deadlines and response serialisation. | `api_tratar`, `sessao_nova`, `sessao_achar`, `escrever_fim`, `rota_*` |
+| `Api.c` | 1171 | API router, session table, deadlines and response serialisation. | `api_tratar`, `sessao_nova`, `sessao_achar`, `escrever_fim`, `rota_*` |
 | `Json.c` | 238 | Writes JSON into a self-growing buffer and reads fields from the root object. | `json_abre_obj`, `json_str`, `json_ler_str`, `json_ler_arr_int` |
 | `Config.c` | 33 | Difficulty table. | `config_tempo_de`, `config_validar`, `config_mostrar_indicador_forca` |
 | `Hash.c` | 41 | Argon2id with a random salt and constant-time comparison. | `hash_criar`, `hash_verificar`, `hash_apagar` |
@@ -142,8 +144,9 @@ CrackLab/                       (repository root)
 | `Aleatorio.c` | 39 | Random bytes and integers read from `/dev/urandom` (thread-safe). | `aleatorio_bytes`, `aleatorio_int`, `aleatorio_real` |
 | `ForcaBruta.c` | 344 | Password analysis, speed measurement and attack simulation. | `fb_analisar`, `fb_simular`, `fb_avaliar_plano`, `fb_gerar_senha_bot` |
 | `SqlSim.c` | 179 | SQL injection strategy game. | `sq_vitima_rodada`, `sq_invasor_agir`, `sq_bloqueia` |
-| `DosSim.c` | 207 | Simulation of load waves. | `ds_vitima_onda`, `ds_invasor_onda` |
+| `DosSim.c` | 216 | Simulation of load waves. | `ds_vitima_onda`, `ds_invasor_onda`, `ds_rodar_onda`, `ds_distribuir_ataque`, `ds_vetor_mais_aberto` |
 | `EngSocial.c` | 193 | Chat rules, impostor, checks and suspicion. | `se_vitima_responder`, `se_vitima_denunciar`, `se_invasor_responder` |
+| `AdminSim.c` | 306 | Administrator side: how well each language fits each site, budget, defence purchases and the bot's attacks, reusing the other modules' rules. | `ad_jogar`, `ad_config_valida`, `ad_adequacao`, `ad_traco`, `ad_custo` |
 | `Placar.c` | 35 | Appends one line per match to `cracklab_historico.txt` (local mode only). | `placar_registrar` |
 
 ### 4.2 Start-up
@@ -264,10 +267,11 @@ When a match ends, the API response includes the `partida` (match) object. The b
 | Field | Meaning |
 |---|---|
 | `quando` | When (Unix time) |
-| `modo` | Side: 0 = Victim, 1 = Invader |
+| `modo` | Side: 0 = Victim, 1 = Invader, 2 = Administrator |
 | `ataque` | Attack: 0 = Brute force, 1 = SQL injection, 2 = DoS, 3 = Social engineering |
-| `venceu` | The **player** won |
+| `venceu` | The **player** won. On the Administrator side: the bet was right; `null` with no bet |
 | `ataqueVenceu` | Winning side: `true` scores for the Invader, `false` for the Victim |
+| `ataques`, `aposta` | Administrator side only: the chosen attacks (1 or 2) and the bet (-1 none, 0 victim, 1 invader). Here `dificuldade` is -1 |
 | `usuario` | Player name used in the match |
 
 In local mode, the server also writes one line to `cracklab_historico.txt`:
@@ -284,6 +288,8 @@ v3|1797031937|1|1|3|0|0|0.0000|-
 │  └─ date/time (Unix)
 └─ format version
 ```
+
+On the Administrator side the line uses side 2, the first chosen attack, difficulty -1, "player won" = the bet was right (-1 with no bet) and, as points, the budget the victim spent.
 
 ---
 
@@ -452,6 +458,33 @@ Red flags recorded (bits): new number, rush, authority, request for a code or pa
 <p align="center"><img src="../../assets/docs/en-GB/se_invasor.png" alt="Social engineering, Invader side, choosing a disguise" width="800"></p>
 <p align="center"><em>Figure 8 — Social engineering, Invader side: choosing a disguise.</em></p>
 
+### 5.5 Administrator side (bot versus bot)
+
+The player doesn't play: they pick the victim's site (6 types), the language (9), up to 2 different attacks and, optionally, a bet on who wins. The difficulty in Settings doesn't apply here: both bots play at the Ok level. The server decides the whole match in one call (`POST /api/adm/partida`, in `AdminSim.c`) and returns the script; the browser (`modos/admin.js`) only animates it.
+
+**Fit.** Each site × language pair scores 0 (poor fit), 1 (good) or 2 (ideal). The defence budget is `8 + 3 × fit + a draw from 0 to 2`.
+
+**Language traits.** Each language has three traits from 0 to 2 that change the attack rules:
+
+| Trait | Effect |
+|---|---|
+| Performance | Server capacity under DoS: ×0.75, ×1.0 or ×1.3 |
+| Safe database access | Cost of parameterised queries: 6, 3 or free |
+| Passwords | Cost of slow hashing (Argon2id): 2, 1 or free |
+
+**The victim's purchases.** Free defences go in first; then a priority list for the site type (each item can be skipped with a 15 % chance, so matches vary); finally whatever still fits the budget.
+
+**The bot's attacks.**
+
+| Attack | How it is decided |
+|---|---|
+| SQL injection | One reconnaissance and up to 4 attempts with the rules in `SqlSim.c`; each technique avoids defences already revealed |
+| DoS | 3 waves with the rules in `DosSim.c` and capacity multiplied by performance; from the second wave on the bot may aim at the most open vector. It gets through if average availability stays below 75 % |
+| Brute force | A stronger administrator password with the strong password policy; time estimated with Argon2id or SHA-256, depending on the purchase; 2FA blocks the login even when the password falls |
+| Social engineering | The victim's care level = 1 + training + confirming through another channel; the chat uses the Invader mode's texts and shows both phones |
+
+The invader wins if at least one attack gets through. `GET /api/adm/catalogo` returns the fit table and the traits, which the set-up screen shows as *ideal*, *good* and *poor fit* tags. Invalid set-ups (site or language out of range, 0 or 3+ attacks, a repeated attack, a bet outside -1 to 1) get `400 config`.
+
 ---
 
 ## 6. Front end
@@ -470,15 +503,17 @@ Red flags recorded (bits): new number, rush, authority, request for a code or pa
 
 | File | Lines | Responsibility |
 |---|---:|---|
-| `js/app.js` | 324 | Home menu, mode choice, settings, scoreboard screen, start-up and waiting for the server |
+| `js/app.js` | 356 | Home menu, mode choice, settings, scoreboard screen, start-up and waiting for the server |
 | `js/api.js` | 32 | API client: `api.get` and `api.post` (JSON), `ErroApi` class |
-| `js/ui.js` | 88 | DOM helpers: `el`, `svg`, `limpar`, `icone`, `Relogio` timer, `reduzMovimento` |
+| `js/ui.js` | 89 | DOM helpers: `el`, `svg`, `limpar`, `icone`, `Relogio` timer, `reduzMovimento` |
 | `js/i18n.js` | 106 | Loads languages, translates keys (`t`), formats numbers, powers and durations |
-| `js/placar.js` | 65 | The player's scoreboard in `localStorage` |
+| `js/placar.js` | 94 | The player's scoreboard in `localStorage` |
 | `js/modos/forca.js` | 370 | Brute force (Victim and Invader) |
 | `js/modos/sqli.js` | 226 | SQL injection |
 | `js/modos/dos.js` | 266 | DoS, including the SVG load chart |
 | `js/modos/social.js` | 339 | Social engineering, including the phone with chats |
+| `js/modos/admin.js` | 533 | Administrator side: the set-up screen and the match animation (editor, terminal, DoS chart and phones) |
+| `js/modos/admin-codigo.js` | 214 | Login-route code snippets in each of the 9 languages, shown in the victim's editor |
 
 ### 6.3 Interface start-up
 
@@ -512,7 +547,7 @@ Each mode exports `iniciar(ctx)`. The `ctx` object is built by `jogar()` in `app
 | `ctx` field | Use |
 |---|---|
 | `main` | The `<main>` element the mode draws into |
-| `lado` | Side: `'vitima'` or `'invasor'` |
+| `lado` | Side: `'vitima'` or `'invasor'` (the Administrator side gets its own `ctx` from `telaAdmin()`, with `main`, `estado`, `usuario`, `registrarPartida`, `definirLimpeza` and navigation) |
 | `estado` | Response from `/api/estado` (includes the chosen `dificuldade`) |
 | `usuario` | Player name |
 | `registrarPartida(partida)` | Adds the result to the scoreboard and updates the tug of war |
@@ -525,12 +560,12 @@ Each mode exports `iniciar(ctx)`. The `ctx` object is built by `jogar()` in `app
 
 | `localStorage` key | Content |
 |---|---|
-| `cracklab.partidas` | The last **200** matches (`quando`, `modo`, `ataque`, `dificuldade`, `venceu`, `ataqueVenceu`, `usuario`) |
+| `cracklab.partidas` | The last **200** matches (`quando`, `modo`, `ataque`, `dificuldade`, `venceu`, `ataqueVenceu`, `usuario`; on the Administrator side also `ataques` and `aposta`) |
 | `cracklab.dificuldade` | Difficulty id (0 to 3) |
 | `cracklab.idioma` | Language code (e.g. `en-GB`) |
 | `cracklab.usuario` | Player name |
 
-`placar.resumo()` works out the Victim's and Invader's points, wins, losses, current streak and best streak. `placar.ultimas(30)` feeds the table on the scoreboard screen.
+`placar.resumo()` works out the Victim's and Invader's points, wins, losses, current streak and best streak. Administrator matches stay out of the tug of war; with a bet they count as a win or a loss, with no bet (`venceu: null`) they don't count. Old matches, saved before the Administrator side existed, go through `normalizar()` and still load. `placar.ultimas(30)` feeds the table on the scoreboard screen.
 
 <p align="center"><img src="../../assets/docs/en-GB/placar.png" alt="Scoreboard screen with wins, win rate, streaks and recent games" width="800"></p>
 <p align="center"><em>Figure 10 — Scoreboard and history, worked out in the browser.</em></p>
@@ -597,6 +632,8 @@ Each language is a flat JSON file (`key → text`) in `web/i18n/`. Text keys com
 | Container | `docker build` + `docker run -e PORT=10000` | Server starts and responds |
 | End to end on the internet | `GET https://cracklab-two.vercel.app/api/estado` | Response comes from Render (`x-render-origin-server: Render`) |
 | Local-mode protection | Request with `Host: evil.com` | `403` |
+| API tests | `python3 -m unittest discover -s CrackLab/tests` (starts the server and calls the routes): social engineering replies per option and the Administrator side (invalid set-up, winner and bet, chat coherence, text keys, the language's effect, 2FA, catalogue, texts in every language) | All pass |
+| Administrator side in the browser | Playwright: animated match in pt-BR with a bet, Arabic with reduced motion, a 390 px screen, leaving mid-animation and an old scoreboard in `localStorage` | No console errors; nothing keeps running after leaving |
 
 ---
 
