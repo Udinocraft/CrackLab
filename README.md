@@ -59,8 +59,9 @@ Em cada partida você escolhe um lado:
 
 - **Vítima:** você defende seu site, seus dados e suas senhas contra o bot.
 - **Invasor:** você ataca o site do bot e descobre onde a defesa falha.
+- **Administrador:** você monta o confronto e assiste bot contra bot, com aposta opcional em quem vence.
 
-Os dois lados têm os mesmos quatro modos: **Força bruta**, **SQL injection**, **DoS** e **Engenharia social**.
+Vítima e Invasor têm os mesmos quatro modos: **Força bruta**, **SQL injection**, **DoS** e **Engenharia social**.
 
 **Todo ataque no CrackLab é simulado.** Nenhum modo envia tráfego de rede, monta consultas SQL ou tenta quebrar senhas de verdade. Os modos usam modelos e estimativas para mostrar *por que* uma defesa funciona ou falha. Afinal, descobrir que sua senha é fraca dentro de um laboratório é bem melhor do que descobrir isso quando alguém já está dentro da sua conta.
 
@@ -105,6 +106,19 @@ A interface de terminal (`Menu.c`, `Perfil.c`, `Bruteforce.c`, `Idioma.c`, `Core
 
 Depois de cada partida dá para jogar de novo, trocar de lado ou escolher outro ataque. O placar no topo funciona como um cabo de guerra entre Vítima e Invasor, e a tela **Placar** mostra vitórias, derrotas, sequências e as últimas partidas.
 
+### 🟣 Lado Administrador
+
+No lado roxo você não joga: monta o confronto e assiste aos dois bots.
+
+1. **Site da vítima:** Banco, Loja online, Rede social, Hospital, Blog de notícias ou Jogo online.
+2. **Linguagem:** Python, C, C++, Rust, Java, Go, JavaScript, PHP ou TypeScript. Cada uma aparece como *ideal*, *boa* ou *pouco indicada* para o site escolhido. Quanto melhor a escolha, maior o orçamento de defesas. A linguagem também muda o custo de algumas defesas: consultas parametrizadas e hash lento de senha saem de graça onde a linguagem já traz isso pronto, e o desempenho muda quanto tráfego o servidor aguenta no DoS.
+3. **Até 2 ataques:** força bruta, SQL injection, DoS e engenharia social. O invasor vence se pelo menos um passar.
+4. **Aposta (opcional):** vítima ou invasor.
+
+Durante a partida aparecem a vítima escrevendo o código de login, as defesas compradas, o terminal do invasor preparando cada ataque, o monitor do servidor no DoS e, na engenharia social, os celulares dos dois lados. No fim, o jogo diz quem venceu, se a aposta acertou e o que a linguagem e o site mudaram.
+
+No placar, as partidas do Administrador ganham etiqueta roxa. Aposta certa conta como vitória e errada como derrota; sem aposta, a partida só entra no histórico. O cabo de guerra Vítima × Invasor não conta essas partidas.
+
 ## ⚙️ Dificuldades
 
 | Dificuldade | Tempo por decisão | Na engenharia social |
@@ -117,6 +131,7 @@ Depois de cada partida dá para jogar de novo, trocar de lado ou escolher outro 
 - Em força bruta, SQL injection e DoS, a dificuldade define o tempo de cada decisão.
 - Em Hard e Ultra Hard, o medidor de força da senha some e as pistas diminuem.
 - **A engenharia social não tem cronômetro.** A dificuldade vira só o nível do bot: quanto mais alto, mais convincente o impostor (no lado Vítima) e mais desconfiada a Marina (no lado Invasor).
+- **O lado Administrador ignora a dificuldade.** Os dois bots jogam em nível intermediário, com um pouco de sorte em cada partida.
 
 ## 🌍 Idiomas
 
@@ -278,6 +293,7 @@ CrackLab/
     ├── SqlSim.c / .h       Simulação de SQL injection (técnicas x defesas)
     ├── DosSim.c / .h       Modelo de carga e capacidade do DoS
     ├── EngSocial.c / .h    Conversas, impostor, disfarces e suspeita
+    ├── AdminSim.c / .h     Modo Administrador: orçamento, compras e os ataques bot x bot
     ├── third_party/argon2/ Implementação de referência do Argon2 (CC0 / Apache 2.0)
     └── web/
         ├── index.html
@@ -298,6 +314,8 @@ CrackLab/
 | `POST /api/sqli/...` | SQL injection (vítima e invasor) |
 | `POST /api/dos/...` | DoS (vítima e invasor) |
 | `POST /api/se/...` | Engenharia social (vítima e invasor) |
+| `GET /api/adm/catalogo` | Administrador: quanto cada linguagem combina com cada site e seus traços |
+| `POST /api/adm/partida` | Administrador: joga a partida bot x bot inteira e devolve o roteiro para a animação |
 
 O início de cada partida recebe a dificuldade escolhida no navegador. Quando a partida termina, a resposta traz o objeto `partida` (lado, ataque, dificuldade, resultado), que o navegador soma ao placar.
 
@@ -459,8 +477,9 @@ In each match you pick a side:
 
 - **Victim:** you defend your site, your data and your passwords against the bot.
 - **Invader:** you attack the bot's site and find where its defence fails.
+- **Administrator:** you set up the match-up and watch bot versus bot, with an optional bet on who wins.
 
-Both sides have the same four modes: **Brute force**, **SQL injection**, **DoS** and **Social engineering**.
+Victim and Invader have the same four modes: **Brute force**, **SQL injection**, **DoS** and **Social engineering**.
 
 **Every attack in CrackLab is simulated.** No mode sends network traffic, builds SQL queries or really tries to crack passwords. The modes use models and estimates to show *why* a defence works or fails. After all, finding out your password is weak in a lab is much better than finding out when someone is already inside your account.
 
@@ -505,6 +524,19 @@ The terminal interface (`Menu.c`, `Perfil.c`, `Bruteforce.c`, `Idioma.c`, `Cores
 
 After each match you can play again, switch sides or pick another attack. The scoreboard at the top works as a tug of war between Victim and Invader, and the **Scoreboard** screen shows wins, losses, streaks and recent matches.
 
+### 🟣 Administrator side
+
+On the purple side you don't play: you set up the match-up and watch the two bots.
+
+1. **The victim's site:** Bank, Online store, Social network, Hospital, News blog or Online game.
+2. **Language:** Python, C, C++, Rust, Java, Go, JavaScript, PHP or TypeScript. Each one is shown as *ideal*, *good* or *a poor fit* for the chosen site. The better the choice, the bigger the defence budget. The language also changes what some defences cost: parameterised queries and slow password hashing come free where the language already has them, and performance changes how much traffic the server can take during DoS.
+3. **Up to 2 attacks:** brute force, SQL injection, DoS and social engineering. The invader wins if at least one gets through.
+4. **Bet (optional):** victim or invader.
+
+During the match you see the victim writing the login code, the defences bought, the invader's terminal preparing each attack, the server monitor during DoS and, for social engineering, both sides' phones. At the end, the game says who won, whether your bet was right and what the language and the site changed.
+
+On the scoreboard, Administrator matches get a purple tag. A right bet counts as a win and a wrong one as a loss; with no bet, the match only goes into the history. The Victim × Invader tug of war ignores these matches.
+
 ## ⚙️ Difficulty levels
 
 | Difficulty | Time per decision | In social engineering |
@@ -517,6 +549,7 @@ After each match you can play again, switch sides or pick another attack. The sc
 - In brute force, SQL injection and DoS, the difficulty sets the time for each decision.
 - On Hard and Ultra Hard, the password strength meter disappears and there are fewer hints.
 - **Social engineering has no timer.** The difficulty only sets the bot's level: the higher it is, the more convincing the impostor (Victim side) and the more suspicious Marina becomes (Invader side).
+- **The Administrator side ignores the difficulty.** Both bots play at an intermediate level, with a bit of luck in every match.
 
 ## 🌍 Languages
 
@@ -637,7 +670,7 @@ HTTP server in C  ──►  rules and simulations  ──►  Argon2id
 
 The browser only draws the screens. All the logic (passwords, hashes, random draws, who won) lives in the C back-end. Each match's secrets, such as the bot's password, the impostor and the hidden defences, stay on the server and are only revealed when the match ends.
 
-The file layout and the API routes are listed in the Portuguese section above; file and folder names are the same.
+The file layout and the API routes are listed in the Portuguese section above; file and folder names are the same. The Administrator side lives in `AdminSim.c` and uses two routes: `GET /api/adm/catalogo` (how well each language fits each site) and `POST /api/adm/partida` (plays the whole bot-versus-bot match and returns the script the browser animates).
 
 ## 🔑 Argon2id
 

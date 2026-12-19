@@ -15,7 +15,7 @@
  * ---------------------------------------------------------
  */
 
-typedef enum { MODO_VITIMA, MODO_INVASOR } Modo;
+typedef enum { MODO_VITIMA, MODO_INVASOR, MODO_ADMIN } Modo;   /* ADMIN: so assiste (bot x bot) */
 
 typedef enum {
     ATQ_FORCA_BRUTA,

@@ -293,6 +293,15 @@ All responses are JSON. `POST` requests need `Content-Type: application/json`. W
 | `POST` | `/api/se/invasor/iniciar` | `usuario`, `dificuldade`, `persona` | Starts the chat with the chosen disguise |
 | `POST` | `/api/se/invasor/responder` | `sessao`, `slot` | Sends the next message |
 
+### 10.6 Administrator (`adm`)
+
+No session: the whole match is decided in one call and the response carries the script the browser animates.
+
+| Method | Route | Body / parameters | What it does |
+|---|---|---|---|
+| `GET` | `/api/adm/catalogo` | — | How well each language fits each site (`adequacao[6][9]`, 0 to 2), the languages' traits and `maxAtaques` |
+| `POST` | `/api/adm/partida` | `usuario`, `site` (0–5), `linguagem` (0–8), `ataques` (1 or 2 different ids, 0–3), `aposta` (-1, 0 or 1) | Plays the bot-versus-bot match: budget, defences bought, each attack step by step, winner, whether the bet was right and the `partida` object |
+
 ---
 
 ## 11. Status codes and errors
@@ -302,7 +311,7 @@ Errors always come as `{"erro":"code"}`.
 | Status | Code | When |
 |---:|---|---|
 | 400 | `requisicao` | Invalid request line |
-| 400 | `senha`, `tecnica`, `contato` | Required field missing or out of range |
+| 400 | `senha`, `tecnica`, `contato`, `config` | Required field missing or out of range (`config`: invalid Administrator set-up) |
 | 403 | `host` | `Host` header not allowed (local mode) |
 | 404 | `rota` | API route does not exist |
 | 404 | `sessao` | Session missing, expired or already finished |

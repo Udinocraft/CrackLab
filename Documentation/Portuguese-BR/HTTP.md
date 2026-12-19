@@ -293,6 +293,15 @@ Todas as respostas são JSON. Pedidos `POST` precisam de `Content-Type: applicat
 | `POST` | `/api/se/invasor/iniciar` | `usuario`, `dificuldade`, `persona` | Começa a conversa com o disfarce escolhido |
 | `POST` | `/api/se/invasor/responder` | `sessao`, `slot` | Envia a próxima mensagem |
 
+### 10.6 Administrador (`adm`)
+
+Sem sessão: a partida inteira é decidida numa chamada e a resposta traz o roteiro que o navegador anima.
+
+| Método | Rota | Corpo / parâmetros | O que faz |
+|---|---|---|---|
+| `GET` | `/api/adm/catalogo` | — | Adequação de cada linguagem a cada site (`adequacao[6][9]`, 0 a 2), traços das linguagens e `maxAtaques` |
+| `POST` | `/api/adm/partida` | `usuario`, `site` (0–5), `linguagem` (0–8), `ataques` (1 ou 2 ids diferentes, 0–3), `aposta` (-1, 0 ou 1) | Joga a partida bot × bot: orçamento, defesas compradas, cada ataque passo a passo, vencedor, acerto da aposta e o objeto `partida` |
+
 ---
 
 ## 11. Códigos de status e erros
@@ -302,7 +311,7 @@ Os erros sempre vêm no formato `{"erro":"codigo"}`.
 | Status | Código | Quando |
 |---:|---|---|
 | 400 | `requisicao` | Primeira linha da requisição inválida |
-| 400 | `senha`, `tecnica`, `contato` | Campo obrigatório ausente ou fora da faixa |
+| 400 | `senha`, `tecnica`, `contato`, `config` | Campo obrigatório ausente ou fora da faixa (`config`: configuração inválida no Administrador) |
 | 403 | `host` | Cabeçalho `Host` não permitido (modo local) |
 | 404 | `rota` | Rota da API não existe |
 | 404 | `sessao` | Sessão inexistente, expirada ou já encerrada |

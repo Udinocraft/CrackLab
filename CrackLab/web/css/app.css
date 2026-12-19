@@ -1,6 +1,6 @@
 /* =========================================================
    CrackLab 3.0 - interface
-   Vitima = verde (defesa) | Invasor = coral (ataque)
+   Vitima = verde (defesa) | Invasor = coral (ataque) | Administrador = roxo
    ========================================================= */
 
 @font-face {
@@ -30,6 +30,8 @@
   --ataque: #FF5D62;
   --ataque-escuro: #A8343A;
   --alerta: #FFC24B;
+  --admin: #B09BFF;
+  --admin-escuro: #6E4FD1;
   --lado: var(--defesa);
 
   --fonte-display: "Chakra Petch", "Segoe UI", system-ui, sans-serif;
@@ -57,6 +59,7 @@ body {
   line-height: 1.55;
 }
 body.lado-invasor { --lado: var(--ataque); }
+body.lado-admin { --lado: var(--admin); }
 
 h1, h2, h3 { font-family: var(--fonte-display); line-height: 1.15; margin: 0 0 .5em; font-weight: 700; }
 [lang="ar"] h1, [lang="ar"] h2, [lang="ar"] h3,
@@ -126,16 +129,17 @@ main { padding: clamp(20px, 4vw, 48px) clamp(16px, 4vw, 40px) 80px; max-width: 1
 .inicio-titulo { margin-bottom: 28px; }
 .inicio-titulo p { color: var(--texto-2); font-size: 1.1rem; }
 
-.lados { display: grid; grid-template-columns: 1fr 1fr; border-radius: var(--r-gde); overflow: hidden; box-shadow: var(--sombra); min-height: 340px; }
+.lados { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-radius: var(--r-gde); overflow: hidden; box-shadow: var(--sombra); min-height: 340px; }
 .lado {
   position: relative; text-align: start; border: 0; cursor: pointer; padding: clamp(24px, 4vw, 48px);
   display: flex; flex-direction: column; justify-content: flex-end; gap: 10px; color: var(--tinta);
   transition: flex .3s ease, filter .2s ease;
 }
-.lado h2 { font-size: clamp(2.2rem, 5vw, 3.6rem); margin: 0; }
+.lado h2 { font-size: clamp(1.8rem, 3.4vw, 2.6rem); margin: 0; overflow-wrap: anywhere; }
 .lado p { margin: 0; font-size: 1.05rem; max-width: 34ch; }
 .lado.lado-vitima { background: linear-gradient(160deg, #46E3AA, #22A877); }
 .lado.lado-invasor { background: linear-gradient(200deg, #FF7A7E, #D9383E); }
+.lado.lado-admin { background: linear-gradient(200deg, #C4B3FF, #8461E8); }
 .lado:hover, .lado:focus-visible { filter: brightness(1.06); }
 .lado-simbolo { position: absolute; top: clamp(20px, 3vw, 36px); inset-inline-end: clamp(20px, 3vw, 36px); width: 64px; height: 64px; opacity: .9; }
 .lado-acao { margin-top: 12px; display: inline-flex; align-self: flex-start; padding: 10px 16px; border-radius: 99px; background: rgba(16, 28, 48, .9); color: var(--texto); font-weight: 600; font-size: .95rem; }
@@ -360,6 +364,82 @@ main { padding: clamp(20px, 4vw, 48px) clamp(16px, 4vw, 40px) 80px; max-width: 1
 .dicas { margin: 0; padding-inline-start: 1.2em; color: var(--texto-2); }
 .dicas li { margin-bottom: 6px; }
 
+/* ------------------------- Administrador ------------------------- */
+.acoes-cab { margin-top: 0; }
+.adm-nota { margin: -8px 0 18px; }
+.adm-opcoes { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
+.adm-opcao {
+  display: grid; gap: 4px; align-content: start; text-align: start; padding: 14px 16px; border-radius: var(--r-med);
+  border: 1px solid var(--linha); background: var(--tinta-2); cursor: pointer;
+}
+.adm-opcao:hover:not(:disabled) { border-color: var(--lado); }
+.adm-opcao small { color: var(--texto-2); font-size: .88rem; }
+.adm-opcao[aria-checked="true"], .adm-opcao[aria-pressed="true"] { border-color: var(--lado); background: color-mix(in srgb, var(--lado) 16%, var(--tinta-2)); }
+.adm-opcao:disabled { opacity: .45; cursor: not-allowed; }
+.adm-opcao-topo { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.adeq { font-size: .78rem; font-weight: 600; padding: 2px 8px; border-radius: 99px; white-space: nowrap; }
+.adeq-2 { color: var(--defesa); background: rgba(53, 212, 154, .12); }
+.adeq-1 { color: var(--alerta); background: rgba(255, 194, 75, .12); }
+.adeq-0 { color: var(--ataque); background: rgba(255, 93, 98, .12); }
+.adm-ataque { grid-template-columns: 40px 1fr; gap: 4px 12px; }
+.adm-ataque svg { width: 40px; height: 40px; color: var(--lado); }
+.adm-ataque span { display: grid; gap: 4px; }
+.adm-titulo-linha { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 8px; }
+.adm-contador { font-family: var(--fonte-display); color: var(--lado); }
+.adm-apostas { display: flex; flex-wrap: wrap; gap: 10px; }
+.adm-apostas .adm-opcao { grid-template-columns: auto 1fr; align-items: center; gap: 10px; min-width: 160px; }
+.adm-opcao .radio { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--texto-3); }
+.adm-opcao[aria-checked="true"] .radio { border-color: var(--lado); background: radial-gradient(circle, var(--lado) 45%, transparent 50%); }
+
+.adm-palco { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 22px; align-items: start; }
+.adm-coluna { min-width: 0; }
+.adm-bloco-vitima { border-top: 4px solid var(--defesa); }
+.adm-bloco-invasor { border-top: 4px solid var(--ataque); }
+
+.editor, .terminal-caixa { background: #0B1424; border: 1px solid var(--linha); border-radius: var(--r-med); overflow: hidden; direction: ltr; text-align: left; }
+.editor-barra { display: flex; align-items: center; gap: 6px; padding: 8px 12px; background: #14213A; border-bottom: 1px solid var(--linha); font-family: var(--fonte-mono); font-size: .8rem; color: var(--texto-3); }
+.editor-barra i { width: 10px; height: 10px; border-radius: 50%; background: var(--linha); }
+.editor-barra span { margin-inline-start: 8px; }
+.editor pre { margin: 0; padding: 12px 14px; height: 300px; overflow: auto; font-family: var(--fonte-mono); font-size: .8rem; line-height: 1.6; }
+.cod { display: inline-block; min-height: 1em; }
+.cod.cm { color: #7F93B5; font-style: italic; }
+.cod.bom { color: #8FF0C6; }
+.cod.ruim { color: #FFB3B5; background: rgba(255, 93, 98, .12); }
+.terminal { height: 340px; overflow: auto; padding: 12px 14px; font-family: var(--fonte-mono); font-size: .82rem; line-height: 1.55; color: #C9D6EA; }
+.term-linha { white-space: pre-wrap; overflow-wrap: anywhere; unicode-bidi: plaintext; }
+.term-linha.cmd { color: #FFFFFF; }
+.term-linha.ok { color: var(--defesa); }
+.term-linha.mal { color: var(--ataque); font-weight: 600; }
+.term-linha.info { color: var(--texto-3); }
+.term-linha.titulo { color: var(--admin); font-weight: 600; margin-top: 8px; }
+
+.adm-orcamento { display: grid; gap: 6px; color: var(--texto-2); font-size: .92rem; }
+.adm-orcamento .medidor span { background: var(--admin); }
+.adm-defesas { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 8px; }
+.adm-defesas li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 12px; border-radius: var(--r-peq); background: var(--tinta-2); }
+.adm-defesas li > span:first-child { display: grid; }
+.adm-defesas small { color: var(--texto-3); font-size: .82rem; }
+.adm-defesas li.gratis { box-shadow: inset 0 0 0 1px var(--defesa-escuro); }
+.adm-custo { font-family: var(--fonte-display); color: var(--alerta); white-space: nowrap; }
+.adm-defesas li.gratis .adm-custo { color: var(--defesa); }
+
+.adm-cels-bloco { margin-top: 22px; }
+.adm-cels { display: grid; grid-template-columns: repeat(2, minmax(0, 340px)); justify-content: center; gap: 26px; }
+.adm-cel { margin: 0; display: grid; gap: 8px; }
+.adm-cel figcaption { text-align: center; color: var(--texto-2); font-weight: 600; }
+.adm-cels .celular { position: static; }
+.adm-cels .tela-cel { height: 460px; }
+
+.adm-fim-area:not(:empty) { margin-bottom: 22px; }
+.adm-fim { background: color-mix(in srgb, var(--admin) 12%, var(--painel)); border: 1px solid var(--admin); }
+.adm-fim.vit h2 { color: var(--defesa); }
+.adm-fim.inv h2 { color: var(--ataque); }
+.adm-fim p + p { margin-top: 10px; }
+.adm-aposta { display: inline-block; padding: 6px 12px; border-radius: 99px; font-weight: 600; }
+.adm-aposta.certa { color: var(--tinta); background: var(--defesa); }
+.adm-aposta.errada { color: var(--tinta); background: var(--ataque); }
+.adm-aposta.nenhuma { color: var(--texto-2); background: var(--tinta-2); }
+
 /* ---------------------- Configuracoes / placar ---------------------- */
 .config { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px; align-items: start; }
 .opcoes-dif { display: grid; gap: 10px; }
@@ -386,15 +466,19 @@ main { padding: clamp(20px, 4vw, 48px) clamp(16px, 4vw, 40px) 80px; max-width: 1
 .tag-lado { font-size: .85rem; padding: 2px 8px; border-radius: 99px; }
 .tag-lado.vit { color: var(--defesa); background: rgba(53, 212, 154, .1); }
 .tag-lado.inv { color: var(--ataque); background: rgba(255, 93, 98, .1); }
+.tag-lado.adm { color: var(--admin); background: rgba(176, 155, 255, .12); }
+.tabela .n { color: var(--texto-3); }
 
 .aviso-erro { position: fixed; bottom: 20px; inset-inline: 20px; max-width: 560px; margin: 0 auto; background: var(--ataque); color: var(--tinta); padding: 14px 18px; border-radius: var(--r-med); font-weight: 600; box-shadow: var(--sombra); z-index: 20; }
 
-.oculto { display: none !important; }
+.oculto, [hidden] { display: none !important; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 /* ---------------------------- responsivo ---------------------------- */
 @media (max-width: 980px) {
-  .jogo, .social, .config { grid-template-columns: 1fr; }
+  .jogo, .social, .config, .adm-palco { grid-template-columns: 1fr; }
+  .lados { grid-template-columns: 1fr; min-height: 0; }
+  .lado { min-height: 180px; }
   .celular { position: static; max-width: 420px; }
   .personas { grid-template-columns: 1fr; }
 }
@@ -402,7 +486,7 @@ main { padding: clamp(20px, 4vw, 48px) clamp(16px, 4vw, 40px) 80px; max-width: 1
   .topo { grid-template-columns: auto auto; }
   .cabo { grid-column: 1 / -1; grid-row: 2; }
   .nav { justify-self: end; }
-  .lados { grid-template-columns: 1fr; }
+  .adm-cels { grid-template-columns: minmax(0, 360px); }
   .lista-modos, .linha-campos, .site-cartoes, .placar-num { grid-template-columns: 1fr 1fr; }
   .idiomas { grid-template-columns: 1fr; }
 }

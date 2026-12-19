@@ -37,6 +37,7 @@ add_executable(cracklab
         SqlSim.c SqlSim.h
         DosSim.c DosSim.h
         EngSocial.c EngSocial.h
+        AdminSim.c AdminSim.h
 )
 target_compile_definitions(cracklab PRIVATE CRACKLAB_WEB_DIR="${CMAKE_CURRENT_SOURCE_DIR}/web")
 target_link_libraries(cracklab PRIVATE argon2 Threads::Threads m)
