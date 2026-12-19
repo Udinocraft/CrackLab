@@ -128,7 +128,11 @@ async function vitima(ctx) {
     const c = contatos[i];
     const conversa = el('div', { class: 'conversa', 'aria-live': 'polite' }, bolhas(i));
     const opcoes = el('div', { class: 'cel-opcoes' });
-    if (!fim && c.mensagem && !c.denunciado) {
+    // Enquanto uma resposta esta chegando, as opcoes somem: as da mensagem
+    // anterior nao valem mais e as novas ainda nao chegaram.
+    if (ocupado) {
+      // nada
+    } else if (!fim && c.mensagem && !c.denunciado) {
       for (const o of c.opcoes) {
         opcoes.append(el('button', { type: 'button', onclick: () => responder(i, o.slot) }, t(o.chave)));
       }
@@ -136,9 +140,9 @@ async function vitima(ctx) {
       opcoes.append(el('p', { class: 'site-dica' }, t('se.cel.semOpcoes')));
     }
     const acoes = el('div', { class: 'cel-acoes' },
-      el('button', { type: 'button', class: 'verif', disabled: fim || c.verificado || s.verificacoes <= 0 || c.denunciado ? true : null, onclick: () => verificar(i) },
+      el('button', { type: 'button', class: 'verif', disabled: ocupado || fim || c.verificado || s.verificacoes <= 0 || c.denunciado ? true : null, onclick: () => verificar(i) },
         t('se.cel.verificar')),
-      el('button', { type: 'button', class: 'denun', disabled: fim || c.denunciado ? true : null, onclick: () => denunciar(i) },
+      el('button', { type: 'button', class: 'denun', disabled: ocupado || fim || c.denunciado ? true : null, onclick: () => denunciar(i) },
         t('se.cel.denunciar')));
 
     limpar(telaCel).append(
@@ -189,7 +193,8 @@ async function vitima(ctx) {
       conversas[i].push({ tipo: 'deles', texto: t(depois.mensagem) });
     }
     ocupado = false;
-    if (aberto === i) abrir(i); else naoLidas[i]++;
+    if (aberto !== i) naoLidas[i]++;
+    if (aberto >= 0) abrir(aberto); else desenharLista();
     if (r.fim) terminar(r);
   }
 

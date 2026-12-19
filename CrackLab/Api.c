@@ -695,29 +695,39 @@ static int codigo_2fa(const Sessao *s) {
     return (int)(x % 1000000u);
 }
 
-static void escrever_contato(Json *j, const SeVitima *v, int c) {
-    char chave[64];
+/* Chave-base da conversa de um contato num passo: "se.v.imp.mae.1",
+   "se.v.gen.mae.1" ou, na pista falsa do Ultra Hard, "se.v.gen.mae.0.u".
+   Mensagem = base (+ ".o"/".s" no impostor); opcao = base + ".opN";
+   resposta = opcao + ".r" (verdadeiro) ou + ".desvia" etc. (impostor). */
+static void base_conversa(const SeVitima *v, int c, int passo, char *saida, size_t tam) {
     const char *nome = se_nome_contato(c);
+    if (se_vitima_e_impostor(v, c)) snprintf(saida, tam, "se.v.imp.%s.%d", nome, passo);
+    else if (passo == 0 && se_vitima_pista_falsa(v, c)) snprintf(saida, tam, "se.v.gen.%s.0.u", nome);
+    else snprintf(saida, tam, "se.v.gen.%s.%d", nome, passo);
+}
+
+static void escrever_contato(Json *j, const SeVitima *v, int c) {
+    char base[48], chave[64];
     int imp = se_vitima_e_impostor(v, c);
     int passo = v->passo[c];
     int total = se_vitima_total_passos(v, c);
 
     json_abre_obj(j, NULL);
     json_int(j, "id", c);
-    json_str(j, "nome", nome);
+    json_str(j, "nome", se_nome_contato(c));
     json_int(j, "passo", passo);
     json_bool(j, "acabou", passo >= total);
     json_bool(j, "denunciado", v->denunciado[c]);
     json_int(j, "verificado", v->verificado[c]);
     if (passo < total && !v->denunciado[c]) {
-        if (imp) snprintf(chave, sizeof(chave), "se.v.imp.%s.%d.%s", nome, passo, se_vitima_sutil(v) ? "s" : "o");
-        else if (passo == 0 && se_vitima_pista_falsa(v, c)) snprintf(chave, sizeof(chave), "se.v.gen.%s.0.u", nome);
-        else snprintf(chave, sizeof(chave), "se.v.gen.%s.%d", nome, passo);
+        base_conversa(v, c, passo, base, sizeof(base));
+        if (imp) snprintf(chave, sizeof(chave), "%s.%s", base, se_vitima_sutil(v) ? "s" : "o");
+        else snprintf(chave, sizeof(chave), "%s", base);
         json_str(j, "mensagem", chave);
         json_abre_arr(j, "opcoes");
         for (int k = 0; k < SE_OPCOES; k++) {
             int slot = v->ordem[c][k];
-            snprintf(chave, sizeof(chave), "se.v.%s.%s.%d.op%d", imp ? "imp" : "gen", nome, passo, slot);
+            snprintf(chave, sizeof(chave), "%s.op%d", base, slot);
             json_abre_obj(j, NULL);
             json_int(j, "slot", slot);
             json_str(j, "chave", chave);
@@ -775,31 +785,27 @@ static void rota_se_vitima_acao(const Requisicao *req, Resposta *r, const char *
     if (!s) { pthread_mutex_unlock(&g_trava); erro(r, 404, "sessao"); return; }
     SeVitima *v = &s->u.sev;
     int c = (int)contato;
-    const char *nome = se_nome_contato(c);
 
     Json j;
     json_iniciar(&j);
     json_abre_obj(&j, NULL);
 
     if (strcmp(acao, "responder") == 0) {
-        int passoAntes = v->passo[c];
+        char base[48], enviada[64], chave[80] = "";
+        base_conversa(v, c, v->passo[c], base, sizeof(base));
         SeRespostaVitima rv;
         if (!se_vitima_responder(v, c, (int)slot, &rv)) {
             pthread_mutex_unlock(&g_trava); json_liberar(&j); erro(r, 409, "invalido"); return;
         }
-        char chave[64] = "";
-        int imp = se_vitima_e_impostor(v, c);
-        snprintf(chave, sizeof(chave), "se.v.%s.%s.%d.op%d", imp ? "imp" : "gen", nome, passoAntes, (int)slot);
-        json_str(&j, "enviada", chave);
-        chave[0] = '\0';
-        switch (rv.tipoResposta) {
-            case SE_R_NORMAL:      snprintf(chave, sizeof(chave), "se.v.gen.%s.%d.r", nome, passoAntes); break;
-            case SE_R_PERGUNTA_OK: snprintf(chave, sizeof(chave), imp ? "se.v.imp.%s.r.responde" : "se.v.gen.%s.r.pergunta", nome); break;
-            case SE_R_DESVIA:      snprintf(chave, sizeof(chave), "se.v.imp.%s.r.desvia", nome); break;
-            case SE_R_PRESSIONA:   snprintf(chave, sizeof(chave), "se.v.imp.%s.r.pressiona", nome); break;
-            case SE_R_OBRIGADO:    snprintf(chave, sizeof(chave), "se.v.imp.%s.r.obrigado", nome); break;
-            default: break;
-        }
+        snprintf(enviada, sizeof(enviada), "%s.op%d", base, (int)slot);
+        json_str(&j, "enviada", enviada);
+        static const char *const SUFIXO[] = {
+            [SE_R_NORMAL] = "r", [SE_R_DESVIA] = "desvia", [SE_R_PRESSIONA] = "pressiona", [SE_R_OBRIGADO] = "obrigado"
+        };
+        if (rv.tipoResposta == SE_R_PERGUNTA_OK)
+            snprintf(chave, sizeof(chave), "%s.%s", enviada, se_vitima_e_impostor(v, c) ? "responde" : "r");
+        else if (rv.tipoResposta != SE_R_NENHUMA)
+            snprintf(chave, sizeof(chave), "%s.%s", enviada, SUFIXO[rv.tipoResposta]);
         if (chave[0]) json_str(&j, "resposta", chave); else json_null(&j, "resposta");
         static const char *const EF[] = { "ok", "pergunta", "recusa", "vaza_info", "vaza_critico" };
         json_str(&j, "efeito", EF[rv.efeito]);
@@ -903,7 +909,7 @@ static void rota_se_invasor_responder(const Requisicao *req, Resposta *r) {
     snprintf(chave, sizeof(chave), "se.i.%s.%d.op%d", persona, passoAntes, (int)slot);
     json_str(&j, "enviada", chave);
     if (q->fim) snprintf(chave, sizeof(chave), "se.i.fim.%s", MOTIVOS[q->motivo]);
-    else snprintf(chave, sizeof(chave), "se.i.%s.%d.%s", persona, passoAntes, ri.desconfiada ? "desconfia" : "calma");
+    else snprintf(chave, sizeof(chave), "se.i.%s.%d.op%d.%s", persona, passoAntes, (int)slot, ri.desconfiada ? "desconfia" : "calma");
     json_str(&j, "resposta", chave);
     json_bool(&j, "desconfiada", ri.desconfiada);
     escrever_opcoes_invasor(&j, q);
