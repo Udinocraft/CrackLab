@@ -145,7 +145,11 @@ async function vitima(ctx) {
     relogio.parar();
     botao.disabled = true;
     lista.querySelectorAll('button').forEach((b) => { b.disabled = true; });
-    const r = await api.post('/api/dos/vitima/onda', { sessao: s.sessao, defesas: [...escolhidas] });
+    const r = await api.post('/api/dos/vitima/onda', { sessao: s.sessao, defesas: [...escolhidas] }).catch((e) => {
+      ocupado = botao.disabled = false;
+      desenhar(mediaAtual);
+      throw e;
+    });
     await grafico.desenhar(r.onda.ticks);
     const vazio = historico.querySelector('.vazio-registro');
     if (vazio) vazio.remove();
@@ -234,7 +238,10 @@ async function invasor(ctx) {
     ocupado = true;
     relogio.parar();
     botao.disabled = true;
-    const r = await api.post('/api/dos/invasor/onda', { sessao: s.sessao, alocacao: aloc });
+    const r = await api.post('/api/dos/invasor/onda', { sessao: s.sessao, alocacao: aloc }).catch((e) => {
+      ocupado = botao.disabled = false;
+      throw e;
+    });
     await grafico.desenhar(r.onda.ticks);
     const vazio = historico.querySelector('.vazio-registro');
     if (vazio) vazio.remove();

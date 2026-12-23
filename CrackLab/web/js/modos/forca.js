@@ -35,7 +35,7 @@ function tagsAnalise(a) {
   const tags = el('ul', { class: 'tags' });
   tags.append(el('li', {}, t('fb.an.comprimento', { n: a.comprimento })));
   for (const nome of nomesClasses(a.classes)) tags.append(el('li', { class: 'bom' }, nome));
-  const pd = [[1, 'fb.pd.repeticao'], [2, 'fb.pd.sequencia'], [4, 'fb.pd.teclado'], [8, 'fb.pd.digitos']];
+  const pd = [[16, 'fb.pd.comum'], [1, 'fb.pd.repeticao'], [2, 'fb.pd.sequencia'], [4, 'fb.pd.teclado'], [8, 'fb.pd.digitos']];
   for (const [bit, chave] of pd) if (a.padroes & bit) tags.append(el('li', { class: 'ruim' }, t(chave)));
   return tags;
 }
@@ -209,7 +209,11 @@ async function vitima(ctx) {
       enviarBtn.disabled = true;
       const valor = acabouTempo ? '' : senha.value;
       senha.value = '';
-      const r = await api.post('/api/fb/vitima/enviar', { sessao: sessao.sessao, senha: valor });
+      const r = await api.post('/api/fb/vitima/enviar', { sessao: sessao.sessao, senha: valor }).catch((e) => {
+        enviado = senha.disabled = enviarBtn.disabled = false;
+        senha.value = valor;
+        throw e;
+      });
       ctx.registrarPartida(r.partida);
       await mostrarResultadoVitima(r);
     }
@@ -346,7 +350,10 @@ async function invasor(ctx) {
       enviado = true;
       relogio.parar();
       botao.disabled = true;
-      const r = await api.post('/api/fb/invasor/atacar', { sessao: s.sessao, ...plano() });
+      const r = await api.post('/api/fb/invasor/atacar', { sessao: s.sessao, ...plano() }).catch((e) => {
+        enviado = botao.disabled = false;
+        throw e;
+      });
       ctx.registrarPartida(r.partida);
       limpar(coluna);
       await animarAtaque(coluna, r.simulacao, r.log10Espaco);

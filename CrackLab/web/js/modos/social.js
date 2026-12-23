@@ -174,10 +174,17 @@ async function vitima(ctx) {
     desenharStatus();
   }
 
+  // A acao falhou: destrava a conversa para o jogador tentar de novo.
+  function falhou(e) {
+    ocupado = false;
+    if (aberto >= 0) abrir(aberto);
+    throw e;
+  }
+
   async function responder(i, slot) {
     if (ocupado || fim) return;
     ocupado = true;
-    const r = await api.post('/api/se/vitima/responder', { sessao, contato: i, slot });
+    const r = await api.post('/api/se/vitima/responder', { sessao, contato: i, slot }).catch(falhou);
     conversas[i].push({ tipo: 'minha', texto: t(r.enviada) });
     abrir(i);
     if (r.efeito === 'vaza_info') { vazou.info = true; campoEmail.classList.add('vazou'); sistema(i, t('se.v.vazouInfo'), 'mal'); }
@@ -201,7 +208,7 @@ async function vitima(ctx) {
   async function verificar(i) {
     if (ocupado || fim) return;
     ocupado = true;
-    const r = await api.post('/api/se/vitima/verificar', { sessao, contato: i });
+    const r = await api.post('/api/se/vitima/verificar', { sessao, contato: i }).catch(falhou);
     atualizar(r);
     sistema(i, t(r.verificacao === 'impostor' ? 'se.v.verifImpostor' : 'se.v.verifVerdadeiro'), r.verificacao === 'impostor' ? 'mal' : 'ok');
     ocupado = false;
@@ -211,7 +218,7 @@ async function vitima(ctx) {
   async function denunciar(i) {
     if (ocupado || fim) return;
     ocupado = true;
-    const r = await api.post('/api/se/vitima/denunciar', { sessao, contato: i });
+    const r = await api.post('/api/se/vitima/denunciar', { sessao, contato: i }).catch(falhou);
     atualizar(r);
     sistema(i, t(r.acertou ? 'se.v.denunciaCerta' : 'se.v.denunciaErrada'), r.acertou ? 'ok' : 'mal');
     ocupado = false;
@@ -306,7 +313,8 @@ async function invasor(ctx) {
     async function enviar(slot) {
       if (ocupado || s.fim) return;
       ocupado = true;
-      const r = await api.post('/api/se/invasor/responder', { sessao: s0.sessao, slot });
+      const r = await api.post('/api/se/invasor/responder', { sessao: s0.sessao, slot })
+        .catch((e) => { ocupado = false; throw e; });
       mensagens.push({ tipo: 'minha', texto: t(r.enviada) });
       s = Object.assign({}, s, { opcoes: null });
       desenharCelular();

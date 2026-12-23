@@ -8,6 +8,7 @@ import itertools
 import re
 import unittest
 
+from conversas import INTERNA
 from servidor import Servidor, idiomas_completos
 
 ROTA = "/api/adm/partida"
@@ -86,12 +87,13 @@ class TestAdministrador(unittest.TestCase):
             conversa = a["conversa"]
             self.assertTrue(conversa)
             for passo, m in enumerate(conversa):
-                self.assertTrue(m["enviada"].startswith(f"se.i.{a['persona']}.{passo}.op"), m)
+                enviada = INTERNA.get(m["enviada"], m["enviada"])
+                self.assertTrue(enviada.startswith(f"se.i.{a['persona']}.{passo}.op"), m)
                 if passo == len(conversa) - 1:
                     self.assertEqual(m["resposta"], f"se.i.fim.{a['motivo']}")
                 else:
                     humor = "desconfia" if m["desconfiada"] else "calma"
-                    self.assertEqual(m["resposta"], f"{m['enviada']}.{humor}")
+                    self.assertEqual(INTERNA.get(m["resposta"]), f"{enviada}.{humor}")
             self.assertEqual(a["sucesso"], a["motivo"] == "sucesso")
 
     def test_chaves_existem(self):
@@ -99,7 +101,7 @@ class TestAdministrador(unittest.TestCase):
         for i, ataques in enumerate(itertools.combinations(range(4), 2)):
             for k in range(8):
                 chaves_em(self.jogar(k % 6, (i + k) % 9, ataques, k % 3 - 1), chaves)
-        self.assertTrue(any(c.startswith("se.i.") for c in chaves))
+        self.assertTrue(any(c.startswith("se.c.") for c in chaves))
         for codigo, textos in idiomas_completos().items():
             faltam = sorted(c for c in chaves if c not in textos)
             with self.subTest(idioma=codigo):

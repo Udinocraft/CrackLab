@@ -1,7 +1,7 @@
 // CrackLab 3.0 - interface principal: menu, configuracoes, placar e
 // despacho para os modos de jogo. Fala com o back-end em C via api.js.
 
-import { api, quandoFalhar } from './api.js';
+import { api, quandoFalhar, ErroApi } from './api.js';
 import { IDIOMAS, carregarIdioma, idiomaAtual, t, aplicarTextos } from './i18n.js';
 import { el, limpar, icone } from './ui.js';
 import * as placar from './placar.js';
@@ -30,15 +30,28 @@ const app = {
 
 // ------------------------------- utilidades -------------------------------
 
+const TEXTO_ERRO = {
+  sem_servidor: 'erro.servidor',
+  lotado: 'erro.lotado',    // sem vaga para mais uma partida
+  ocupado: 'erro.lotado',   // sem vaga para mais uma conexao
+  sessao: 'erro.sessao',    // a partida expirou ou o servidor reiniciou
+};
+
 function mostrarErro(codigo) {
   if (app.iniciando) return; // durante a espera inicial a tela ja explica
   const caixa = document.getElementById('aviso-erro');
-  caixa.textContent = t(codigo === 'sem_servidor' ? 'erro.servidor' : 'erro.geral');
+  caixa.textContent = t(TEXTO_ERRO[codigo] || 'erro.geral');
   caixa.hidden = false;
   clearTimeout(mostrarErro.id);
   mostrarErro.id = setTimeout(() => { caixa.hidden = true; }, 6000);
 }
 quandoFalhar(mostrarErro);
+
+// Erro numa acao no meio do jogo (botao, cronometro): sem este aviso, ela
+// pareceria nao fazer nada. Cada modo destrava a propria tela.
+window.addEventListener('unhandledrejection', (e) => {
+  if (e.reason instanceof ErroApi) mostrarErro(e.reason.codigo);
+});
 
 function atualizarPlacar(p = placar.resumo()) {
   const v = p.pontosVitima, i = p.pontosInvasor;
