@@ -30,6 +30,9 @@ class TestUnidades(unittest.TestCase):
     def test_senha(self):
         self.conferir("teste_senha", "ForcaBruta.c", "Utf8.c", "Hash.c", "Sha256.c", "Aleatorio.c", "Config.c")
 
+    def test_http(self):
+        self.conferir("teste_http", "Hash.c", "Aleatorio.c")
+
 
 if __name__ == "__main__":
     unittest.main()

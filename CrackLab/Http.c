@@ -3,42 +3,83 @@
  */
 #define _POSIX_C_SOURCE 200809L
 #include "Http.h"
+#include "Hash.h"
 
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
 #include <ctype.h>
 #include <errno.h>
+#include <fcntl.h>
+#include <poll.h>
 #include <signal.h>
+#include <time.h>
 #include <unistd.h>
 #include <pthread.h>
 #include <sys/types.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
-#include <sys/time.h>
 #include <netinet/in.h>
 #include <arpa/inet.h>
 
 #define MAX_CABECALHO 8192
 #define MAX_ARQUIVO (8 * 1024 * 1024)
-#define MAX_CONEXOES 64
+#define MAX_CONEXOES 64      /* atendidas ao mesmo tempo; as outras recebem 503 */
+#define MAX_RECUSAS 32       /* recebendo esse 503 ao mesmo tempo */
+
+/* Prazos em ms. Cada um vale para a etapa inteira: chegar ou sair mais um
+   byte nao o renova, senao um cliente lento seguraria a vaga para sempre. */
+#define PRAZO_PEDIDO 10000   /* receber cabecalho + corpo */
+#define PRAZO_ENVIO 30000    /* enviar cada parte da resposta: cabecalho, corpo */
+#define PRAZO_RECUSA 1000    /* descartar o resto de um pedido recusado */
 
 static char g_pastaWeb[1024];
 static TratadorApi g_api;
 static int g_porta;
 static int g_soLocal = 1;   /* escutando so em 127.0.0.1: confere o Host */
-static volatile int g_conexoesAtivas = 0;
+static int g_conexoesAtivas = 0;
+static int g_recusasAtivas = 0;
 static pthread_mutex_t g_travaConexoes = PTHREAD_MUTEX_INITIALIZER;
-
-typedef struct { int fd; } Conexao;
 
 /* ------------------------------ utilidades ------------------------------ */
 
+static long long agora_ms(void) {
+    struct timespec t;
+    clock_gettime(CLOCK_MONOTONIC, &t);   /* nao muda se alguem acertar o relogio */
+    return t.tv_sec * 1000LL + t.tv_nsec / 1000000;
+}
+
+/* Espera o socket poder ler (POLLIN) ou escrever (POLLOUT). Devolve 0 se o
+   prazo acabar antes (errno = ETIMEDOUT). */
+static int esperar(int fd, short evento, long long limite) {
+    struct pollfd p = { fd, evento, 0 };
+    while (1) {
+        long long resta = limite - agora_ms();
+        if (resta <= 0) { errno = ETIMEDOUT; return 0; }
+        int r = poll(&p, 1, (int)resta);
+        if (r > 0) return 1;   /* pronto ou com erro: recv/send dizem qual */
+        if (r < 0 && errno != EINTR) return 0;
+    }
+}
+
+/* recv() dentro do prazo. Os sockets nao bloqueiam (ver http_servir). */
+static ssize_t receber(int fd, char *buf, size_t n, long long limite) {
+    while (esperar(fd, POLLIN, limite)) {
+        ssize_t r = recv(fd, buf, n, 0);
+        if (r >= 0 || (errno != EINTR && errno != EAGAIN)) return r;
+    }
+    return -1;
+}
+
 static int enviar_tudo(int fd, const char *buf, size_t n) {
+    long long limite = agora_ms() + PRAZO_ENVIO;
     while (n > 0) {
+        if (!esperar(fd, POLLOUT, limite)) return -1;
         ssize_t e = send(fd, buf, n, MSG_NOSIGNAL);
-        if (e < 0) { if (errno == EINTR) continue; return -1; }
+        if (e < 0 && (errno == EINTR || errno == EAGAIN)) continue;
+        if (e <= 0) return -1;   /* 0 = nada saiu: insistir seria um laco sem fim */
         buf += e;
         n -= (size_t)e;
     }
@@ -52,6 +93,7 @@ static const char *texto_status(int s) {
         case 403: return "Forbidden";
         case 404: return "Not Found";
         case 405: return "Method Not Allowed";
+        case 408: return "Request Timeout";
         case 409: return "Conflict";
         case 413: return "Payload Too Large";
         case 415: return "Unsupported Media Type";
@@ -87,6 +129,18 @@ static void responder_erro_json(int fd, int status, const char *codigo) {
     char corpo[128];
     int n = snprintf(corpo, sizeof(corpo), "{\"erro\":\"%s\"}", codigo);
     responder(fd, status, "application/json; charset=utf-8", corpo, (size_t)n, 1);
+}
+
+/* Responde sem ter lido o pedido inteiro. Fechar com dados por ler corta a
+   conexao, e o cliente pode perder a resposta: por isso descarta o que
+   ainda estiver chegando, ate ele terminar ou o prazo acabar. */
+static void recusar(int fd, int status, const char *codigo) {
+    responder_erro_json(fd, status, codigo);
+    shutdown(fd, SHUT_WR);
+    char resto[4096];
+    long long limite = agora_ms() + PRAZO_RECUSA;
+    while (receber(fd, resto, sizeof(resto), limite) > 0) {}
+    hash_apagar(resto, sizeof(resto));
 }
 
 int http_parametro(const char *consulta, const char *nome, char *saida, size_t tam) {
@@ -203,27 +257,47 @@ static int host_permitido(const char *cab) {
     return strcasecmp(host, esperado1) == 0 || strcasecmp(host, esperado2) == 0;
 }
 
+/* Ocupa uma das 'max' vagas contadas em *ativas. 0 se nao houver. */
+static int pegar_vaga(int *ativas, int max) {
+    pthread_mutex_lock(&g_travaConexoes);
+    int ha = *ativas < max;
+    if (ha) (*ativas)++;
+    pthread_mutex_unlock(&g_travaConexoes);
+    return ha;
+}
+
+/* Todo fim de conexao passa por aqui: fecha e devolve a vaga. */
+static void encerrar(int fd, int *ativas) {
+    close(fd);
+    pthread_mutex_lock(&g_travaConexoes);
+    (*ativas)--;
+    pthread_mutex_unlock(&g_travaConexoes);
+}
+
+/* Le mais um pedaco do pedido para o fim de 'buf'. Devolve 0 quando nao vem
+   mais nada: o cliente desistiu ou o prazo acabou (e ai ele recebe 408). */
+static int ler_mais(int fd, char *buf, size_t *tam, size_t max, long long limite) {
+    ssize_t r = receber(fd, buf + *tam, max - *tam, limite);
+    if (r > 0) { *tam += (size_t)r; return 1; }
+    if (r < 0 && errno == ETIMEDOUT && *tam > 0) responder_erro_json(fd, 408, "tempo");
+    return 0;
+}
+
 static void *atender(void *arg) {
-    Conexao *c = (Conexao *)arg;
-    int fd = c->fd;
-    free(c);
+    int fd = (int)(intptr_t)arg;
+    long long limite = agora_ms() + PRAZO_PEDIDO;
 
-    struct timeval tv = { 10, 0 };
-    setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
-
+    size_t tam = 0;
     char *buf = malloc(MAX_CABECALHO + HTTP_MAX_CORPO + 1);
     if (!buf) goto fim;
-    size_t tam = 0;
     char *fimCab = NULL;
 
     while (tam < MAX_CABECALHO) {
-        ssize_t r = recv(fd, buf + tam, MAX_CABECALHO - tam, 0);
-        if (r <= 0) goto fim;
-        tam += (size_t)r;
+        if (!ler_mais(fd, buf, &tam, MAX_CABECALHO, limite)) goto fim;
         buf[tam] = '\0';
         if ((fimCab = strstr(buf, "\r\n\r\n")) != NULL) break;
     }
-    if (!fimCab) { responder_erro_json(fd, 413, "cabecalho_grande"); goto fim; }
+    if (!fimCab) { recusar(fd, 413, "cabecalho_grande"); goto fim; }
 
     Requisicao req;
     memset(&req, 0, sizeof(req));
@@ -240,7 +314,7 @@ static void *atender(void *arg) {
     size_t tamCorpo = 0;
     if (cabecalho(buf, "Content-Length", valor, sizeof(valor))) {
         long v = strtol(valor, NULL, 10);
-        if (v < 0 || v > HTTP_MAX_CORPO) { responder_erro_json(fd, 413, "corpo_grande"); goto fim; }
+        if (v < 0 || v > HTTP_MAX_CORPO) { recusar(fd, 413, "corpo_grande"); goto fim; }
         tamCorpo = (size_t)v;
     }
     /* Copia o cabecalho antes de ler o resto do corpo */
@@ -249,11 +323,8 @@ static void *atender(void *arg) {
     memcpy(cab, buf, tamCab);
     cab[tamCab] = '\0';
 
-    while (tam < inicioCorpo + tamCorpo) {
-        ssize_t r = recv(fd, buf + tam, inicioCorpo + tamCorpo - tam, 0);
-        if (r <= 0) goto fim;
-        tam += (size_t)r;
-    }
+    while (tam < inicioCorpo + tamCorpo)
+        if (!ler_mais(fd, buf, &tam, inicioCorpo + tamCorpo, limite)) goto fim;
     buf[inicioCorpo + tamCorpo] = '\0';
     req.corpo = buf + inicioCorpo;
     req.tamCorpo = tamCorpo;
@@ -283,12 +354,30 @@ static void *atender(void *arg) {
     }
 
 fim:
+    hash_apagar(buf, tam);   /* a senha digitada chega neste buffer */
     free(buf);
-    close(fd);
-    pthread_mutex_lock(&g_travaConexoes);
-    g_conexoesAtivas--;
-    pthread_mutex_unlock(&g_travaConexoes);
+    encerrar(fd, &g_conexoesAtivas);
     return NULL;
+}
+
+/* As vagas acabaram: so avisa. */
+static void *atender_lotado(void *arg) {
+    int fd = (int)(intptr_t)arg;
+    recusar(fd, 503, "ocupado");
+    encerrar(fd, &g_recusasAtivas);
+    return NULL;
+}
+
+/* Entrega a conexao a uma thread propria. 0 se nao deu para cria-la. */
+static int abrir_thread(void *(*tarefa)(void *), int fd) {
+    pthread_t t;
+    pthread_attr_t at;
+    pthread_attr_init(&at);
+    pthread_attr_setdetachstate(&at, PTHREAD_CREATE_DETACHED);
+    pthread_attr_setstacksize(&at, 512 * 1024);
+    int criou = pthread_create(&t, &at, tarefa, (void *)(intptr_t)fd) == 0;
+    pthread_attr_destroy(&at);
+    return criou;
 }
 
 int http_servir(const char *host, int porta, const char *pastaWeb, TratadorApi api) {
@@ -314,29 +403,22 @@ int http_servir(const char *host, int porta, const char *pastaWeb, TratadorApi a
 
     while (1) {
         int fd = accept(s, NULL, NULL);
-        if (fd < 0) { if (errno == EINTR) continue; perror("accept"); continue; }
-
-        pthread_mutex_lock(&g_travaConexoes);
-        int cheio = g_conexoesAtivas >= MAX_CONEXOES;
-        if (!cheio) g_conexoesAtivas++;
-        pthread_mutex_unlock(&g_travaConexoes);
-        if (cheio) { responder_erro_json(fd, 503, "ocupado"); close(fd); continue; }
-
-        Conexao *c = malloc(sizeof(Conexao));
-        if (!c) { close(fd); continue; }
-        c->fd = fd;
-        pthread_t t;
-        pthread_attr_t at;
-        pthread_attr_init(&at);
-        pthread_attr_setdetachstate(&at, PTHREAD_CREATE_DETACHED);
-        pthread_attr_setstacksize(&at, 512 * 1024);
-        if (pthread_create(&t, &at, atender, c) != 0) {
-            free(c);
-            close(fd);
-            pthread_mutex_lock(&g_travaConexoes);
-            g_conexoesAtivas--;
-            pthread_mutex_unlock(&g_travaConexoes);
+        if (fd < 0) {
+            if (errno == EINTR) continue;
+            perror("accept");
+            /* sem descritores ou memoria: da tempo de alguma conexao terminar */
+            nanosleep(&(struct timespec){ 0, 100 * 1000 * 1000 }, NULL);
+            continue;
         }
-        pthread_attr_destroy(&at);
+        if (fcntl(fd, F_SETFL, O_NONBLOCK) < 0) { close(fd); continue; }   /* sem isso os prazos nao valeriam */
+
+        if (pegar_vaga(&g_conexoesAtivas, MAX_CONEXOES)) {
+            if (!abrir_thread(atender, fd)) encerrar(fd, &g_conexoesAtivas);
+        } else if (pegar_vaga(&g_recusasAtivas, MAX_RECUSAS)) {
+            if (!abrir_thread(atender_lotado, fd)) encerrar(fd, &g_recusasAtivas);
+        } else {
+            responder_erro_json(fd, 503, "ocupado");
+            close(fd);
+        }
     }
 }
