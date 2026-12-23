@@ -37,7 +37,9 @@ void json_num(Json *j, const char *chave, double valor);
 void json_bool(Json *j, const char *chave, int valor);
 void json_null(Json *j, const char *chave);
 
-/* Leitura. Retornam 1 se a chave existe com o tipo certo, 0 se nao. */
+/* Leitura. Retornam 1 se a chave existe com o tipo certo, 0 se nao.
+   Strings chegam sempre em UTF-8 valido: o que passa de 'tam' e cortado
+   entre dois caracteres. */
 int json_ler_str(const char *json, const char *chave, char *saida, size_t tam);
 int json_ler_int(const char *json, const char *chave, long long *saida);
 int json_ler_num(const char *json, const char *chave, double *saida);

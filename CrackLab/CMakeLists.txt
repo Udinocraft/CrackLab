@@ -28,6 +28,7 @@ add_executable(cracklab
         Http.c Http.h
         Api.c Api.h
         Json.c Json.h
+        Utf8.c Utf8.h
         Config.c Config.h
         Placar.c Placar.h
         Hash.c Hash.h

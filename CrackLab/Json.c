@@ -2,6 +2,7 @@
  * Json.c - ver Json.h.
  */
 #include "Json.h"
+#include "Utf8.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -93,52 +94,67 @@ static const char *pular_espacos(const char *p) {
     return p;
 }
 
+/* Valor dos 4 digitos hexadecimais de um \uXXXX, ou -1. */
+static long ler_hex4(const char *p) {
+    long v = 0;
+    for (int i = 0; i < 4; i++) {
+        char h = p[i];
+        int d = h >= '0' && h <= '9' ? h - '0'
+              : h >= 'a' && h <= 'f' ? h - 'a' + 10
+              : h >= 'A' && h <= 'F' ? h - 'A' + 10 : -1;
+        if (d < 0) return -1;
+        v = v * 16 + d;
+    }
+    return v;
+}
+
 /* Le uma string JSON a partir de p (que aponta para '"'). Copia para
-   'saida' (se nao for NULL) decodificando escapes. Devolve o ponteiro
-   apos a aspa final ou NULL em erro. */
+   'saida' (se nao for NULL) decodificando escapes. O que nao couber em
+   'tam' fica de fora sem cortar um caractere ao meio, e o que nao for
+   Unicode valido vira U+FFFD: o texto copiado e sempre UTF-8 valido.
+   Devolve o ponteiro apos a aspa final ou NULL em erro. */
 static const char *ler_string(const char *p, char *saida, size_t tam) {
     if (*p != '"') return NULL;
     p++;
     size_t n = 0;
+    int cabe = saida != NULL;
     while (*p && *p != '"') {
-        unsigned int c = (unsigned char)*p;
-        char buf[4];
-        int nb = 1;
-        if (c == '\\') {
+        uint32_t c;
+        if (*p != '\\') {
+            p += utf8_ler(p, &c);
+        } else {
             p++;
             switch (*p) {
-                case 'n': buf[0] = '\n'; break;
-                case 'r': buf[0] = '\r'; break;
-                case 't': buf[0] = '\t'; break;
-                case 'b': buf[0] = '\b'; break;
-                case 'f': buf[0] = '\f'; break;
+                case 'n': c = '\n'; break;
+                case 'r': c = '\r'; break;
+                case 't': c = '\t'; break;
+                case 'b': c = '\b'; break;
+                case 'f': c = '\f'; break;
                 case 'u': {
-                    unsigned int cp = 0;
-                    for (int i = 1; i <= 4; i++) {
-                        char h = p[i];
-                        cp <<= 4;
-                        if (h >= '0' && h <= '9') cp |= (unsigned)(h - '0');
-                        else if (h >= 'a' && h <= 'f') cp |= (unsigned)(h - 'a' + 10);
-                        else if (h >= 'A' && h <= 'F') cp |= (unsigned)(h - 'A' + 10);
-                        else return NULL;
-                    }
+                    long cp = ler_hex4(p + 1);
+                    if (cp < 0) return NULL;
                     p += 4;
-                    if (cp < 0x80) { buf[0] = (char)cp; }
-                    else if (cp < 0x800) { buf[0] = (char)(0xC0 | (cp >> 6)); buf[1] = (char)(0x80 | (cp & 0x3F)); nb = 2; }
-                    else { buf[0] = (char)(0xE0 | (cp >> 12)); buf[1] = (char)(0x80 | ((cp >> 6) & 0x3F));
-                           buf[2] = (char)(0x80 | (cp & 0x3F)); nb = 3; }
+                    /* fora do BMP (emojis) o JSON manda um par substituto: \uD83D\uDE00 */
+                    if (cp >= 0xD800 && cp <= 0xDBFF && p[1] == '\\' && p[2] == 'u') {
+                        long baixo = ler_hex4(p + 3);
+                        if (baixo >= 0xDC00 && baixo <= 0xDFFF) {
+                            cp = 0x10000 + ((cp - 0xD800) << 10) + (baixo - 0xDC00);
+                            p += 6;
+                        }
+                    }
+                    /* metade solta de um par nao e caractere; \u0000 encerraria a string em C */
+                    c = (cp == 0 || (cp >= 0xD800 && cp <= 0xDFFF)) ? UTF8_TROCA : (uint32_t)cp;
                     break;
                 }
                 case '\0': return NULL;
-                default: buf[0] = *p; /* \" \\ \/ */
+                default: p += utf8_ler(p, &c) - 1;   /* \" \\ \/ */
             }
-        } else {
-            buf[0] = (char)c;
+            p++;
         }
-        if (saida) {
-            for (int i = 0; i < nb; i++) if (n + 1 < tam) saida[n++] = buf[i];
-        }
-        p++;
+        char b[UTF8_MAX];
+        size_t nb = (size_t)utf8_escrever(c, b);
+        cabe = cabe && n + nb < tam;   /* depois do primeiro que nao coube, nada mais entra */
+        if (cabe) { memcpy(saida + n, b, nb); n += nb; }
     }
     if (*p != '"') return NULL;
     if (saida && tam) saida[n] = '\0';

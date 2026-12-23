@@ -49,7 +49,7 @@ typedef struct {
     Dificuldade dif;
     double ultimoUso;
     double prazo;            /* fim da decisao atual (relogio monotonico) */
-    char usuario[64];
+    char usuario[TAM_USUARIO];
     int registrada;
     unsigned int semente2fa; /* eng. social: gera o codigo 2FA do painel */
     union {
@@ -287,7 +287,7 @@ static void rota_fb_forca(const Requisicao *req, Resposta *r) {
 }
 
 static void rota_fb_vitima_iniciar(const Requisicao *req, Resposta *r) {
-    char usuario[64] = "";
+    char usuario[TAM_USUARIO] = "";
     json_ler_str(req->corpo, "usuario", usuario, sizeof(usuario));
     pthread_mutex_lock(&g_trava);
     Sessao *s = sessao_nova(S_FB_VIT, usuario, dif_do_pedido(req));
@@ -343,7 +343,7 @@ static void rota_fb_vitima_enviar(const Requisicao *req, Resposta *r) {
 }
 
 static void rota_fb_invasor_iniciar(const Requisicao *req, Resposta *r) {
-    char usuario[64] = "";
+    char usuario[TAM_USUARIO] = "";
     json_ler_str(req->corpo, "usuario", usuario, sizeof(usuario));
     pthread_mutex_lock(&g_trava);
     Sessao *s = sessao_nova(S_FB_INV, usuario, dif_do_pedido(req));
@@ -463,7 +463,7 @@ static void escrever_sql_vitima(Json *j, const SqlVitima *v) {
 }
 
 static void rota_sq_vitima_iniciar(const Requisicao *req, Resposta *r) {
-    char usuario[64] = "";
+    char usuario[TAM_USUARIO] = "";
     json_ler_str(req->corpo, "usuario", usuario, sizeof(usuario));
     pthread_mutex_lock(&g_trava);
     Sessao *s = sessao_nova(S_SQ_VIT, usuario, dif_do_pedido(req));
@@ -524,7 +524,7 @@ static void rota_sq_vitima_rodada(const Requisicao *req, Resposta *r) {
 }
 
 static void rota_sq_invasor_iniciar(const Requisicao *req, Resposta *r) {
-    char usuario[64] = "";
+    char usuario[TAM_USUARIO] = "";
     json_ler_str(req->corpo, "usuario", usuario, sizeof(usuario));
     pthread_mutex_lock(&g_trava);
     Sessao *s = sessao_nova(S_SQ_INV, usuario, dif_do_pedido(req));
@@ -631,7 +631,7 @@ static void escrever_jogo_dos(Json *j, const DosJogo *g) {
 }
 
 static void rota_ds_iniciar(const Requisicao *req, Resposta *r, int invasor) {
-    char usuario[64] = "";
+    char usuario[TAM_USUARIO] = "";
     json_ler_str(req->corpo, "usuario", usuario, sizeof(usuario));
     pthread_mutex_lock(&g_trava);
     Sessao *s = sessao_nova(invasor ? S_DS_INV : S_DS_VIT, usuario, dif_do_pedido(req));
@@ -767,7 +767,7 @@ static void escrever_se_vitima(Json *j, const SeVitima *v) {
 }
 
 static void rota_se_vitima_iniciar(const Requisicao *req, Resposta *r) {
-    char usuario[64] = "";
+    char usuario[TAM_USUARIO] = "";
     json_ler_str(req->corpo, "usuario", usuario, sizeof(usuario));
     pthread_mutex_lock(&g_trava);
     Sessao *s = sessao_nova(S_SE_VIT, usuario, dif_do_pedido(req));
@@ -878,7 +878,7 @@ static void escrever_opcoes_invasor(Json *j, const SeInvasor *s) {
 }
 
 static void rota_se_invasor_iniciar(const Requisicao *req, Resposta *r) {
-    char usuario[64] = "";
+    char usuario[TAM_USUARIO] = "";
     long long persona = 0;
     json_ler_str(req->corpo, "usuario", usuario, sizeof(usuario));
     json_ler_int(req->corpo, "persona", &persona);
@@ -1053,7 +1053,7 @@ static void rota_adm_catalogo(Resposta *r) {
    roteiro inteiro e anima. Sem dificuldade: o equilibrio vem do site,
    da linguagem e das defesas que o bot vitima compra. */
 static void rota_adm_partida(const Requisicao *req, Resposta *r) {
-    char usuario[64] = "";
+    char usuario[TAM_USUARIO] = "";
     long long site = -1, ling = -1, aposta = -1;
     int ataques[AD_MAX_ATAQUES + 2];
     json_ler_str(req->corpo, "usuario", usuario, sizeof(usuario));
