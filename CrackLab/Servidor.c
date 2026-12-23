@@ -24,6 +24,7 @@
 #define _POSIX_C_SOURCE 200809L
 #include "Http.h"
 #include "Api.h"
+#include "Aleatorio.h"
 #include "ForcaBruta.h"
 
 #include <stdio.h>
@@ -87,6 +88,13 @@ int main(int argc, char **argv) {
     const char *pasta = achar_pasta_web(web);
     if (!pasta) {
         fprintf(stderr, "Nao encontrei a pasta web/ (index.html). Use --web CAMINHO.\n");
+        return 1;
+    }
+
+    /* os salts e os ids das partidas dependem do gerador seguro do sistema */
+    unsigned char sorteio;
+    if (aleatorio_bytes(&sorteio, 1) != 0) {
+        fprintf(stderr, "O gerador de numeros aleatorios do sistema (getentropy) nao responde. Sem ele o CrackLab nao roda.\n");
         return 1;
     }
 
