@@ -11,11 +11,12 @@
 #include "Hash.h"
 #include "Sha256.h"
 #include "Aleatorio.h"
+#include "Utf8.h"
 #include "argon2.h"
 
+#include <stdint.h>
 #include <stdio.h>
 #include <string.h>
-#include <ctype.h>
 #include <math.h>
 #include <time.h>
 
@@ -76,52 +77,156 @@ static int tamanho_alfabeto(int classes) {
     return t;
 }
 
-/* Maior trecho de 'linha' (ou dela invertida) que aparece em 's',
-   ignorando maiusculas/minusculas. Devolve a soma dos excessos
-   (tamanho - 1) dos trechos com 4+ caracteres. */
-static int reducao_teclado(const char *s, int len) {
-    static const char *const LINHAS[] = { "qwertyuiop", "asdfghjkl", "zxcvbnm", "1234567890" };
+/* A analise trabalha com caracteres Unicode, e nao com bytes: uma letra
+   russa ocupa 2 bytes em UTF-8, uma japonesa 3 e um emoji 4. */
+#define MAX_ANALISE 512          /* caracteres; a API aceita menos do que isso */
+#define QTD(v) (sizeof(v) / sizeof((v)[0]))
+
+/* Alfabetos bem maiores que as classes acima. O tamanho e o dos caracteres
+   de uso comum (os que um ataque testaria primeiro), e nao o de tudo o que
+   existe no Unicode. */
+static const struct { uint32_t primeiro, ultimo; int tamanho; } ALFABETOS_GRANDES[] = {
+    { 0x3040,  0x309F,  83 },    /* hiragana */
+    { 0x30A0,  0x30FF,  83 },    /* katakana */
+    { 0x3400,  0x9FFF,  2000 },  /* ideogramas do chines e do japones */
+    { 0xAC00,  0xD7A3,  2000 },  /* silabas do coreano */
+    { 0x1F000, 0x1FAFF, 1000 }   /* emojis */
+};
+
+/* Ordens que todo mundo conhece: linhas do teclado e, onde a ordem do
+   alfabeto nao e a dos codigos Unicode, o proprio alfabeto. */
+static const struct { int padrao; const uint32_t *ordem; } LINHAS[] = {
+    { PD_TECLADO, U"qwertyuiop" }, { PD_TECLADO, U"asdfghjkl" }, { PD_TECLADO, U"zxcvbnm" }, { PD_TECLADO, U"1234567890" },
+    { PD_TECLADO, U"йцукенгшщзхъ" }, { PD_TECLADO, U"фывапролджэ" }, { PD_TECLADO, U"ячсмитьбю" },
+    { PD_TECLADO, U"ضصثقفغعهخحجد" }, { PD_TECLADO, U"شسيبلاتنمكط" }, { PD_TECLADO, U"ئءؤرلاىةوزظ" },
+    { PD_SEQUENCIA, U"ابتثجحخدذرزسشصضطظعغفقكلمنهوي" },
+    { PD_SEQUENCIA, U"あいうえおかきくけこさしすせそたちつてとなにぬねのはひふへほまみむめもやゆよらりるれろわをん" },
+    { PD_SEQUENCIA, U"アイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホマミムメモヤユヨラリルレロワヲン" },
+    { PD_SEQUENCIA, U"가나다라마바사아자차카타파하" },
+    { PD_SEQUENCIA, U"一二三四五六七八九十" }
+};
+
+/* Senhas mais usadas (listas publicas de vazamentos), com as dos idiomas do
+   jogo. Entram sem acento e sem enfeites: forma_basica() cuida das variacoes. */
+static const uint32_t *const COMUNS[] = {
+    U"123456", U"1234", U"12345", U"1234567", U"12345678", U"123456789", U"1234567890", U"111111", U"000000", U"123123",
+    U"654321", U"666666", U"121212", U"112233", U"159753", U"5201314",
+    U"qwerty", U"qwertyuiop", U"asdfgh", U"asdfghjkl", U"zxcvbnm", U"azerty", U"abc123", U"aa123456", U"1q2w3e4r", U"1qaz2wsx",
+    U"q1w2e3r4",
+    U"password", U"pass", U"welcome", U"admin", U"administrator", U"login", U"letmein", U"root", U"user", U"guest", U"test",
+    U"master", U"hello", U"secret", U"changeme", U"default", U"iloveyou", U"lovely", U"angel", U"dragon", U"monkey",
+    U"football", U"baseball", U"soccer", U"sunshine", U"princess", U"shadow", U"superman", U"batman", U"pokemon", U"naruto",
+    U"starwars", U"trustno1", U"freedom", U"whatever", U"michael", U"jordan", U"jessica", U"ashley", U"charlie", U"daniel",
+    U"computer", U"internet", U"samsung", U"google", U"cookie", U"chocolate", U"summer", U"hunter", U"killer", U"flower",
+    U"senha", U"brasil", U"flamengo", U"corinthians", U"palmeiras", U"futebol", U"teamo", U"mudar", U"jesus", U"gabriel",
+    U"familia", U"estrela", U"contrasena", U"hola", U"barcelona", U"realmadrid", U"motdepasse", U"soleil", U"bonjour",
+    U"doudou", U"passwort", U"hallo", U"schatz", U"geheim", U"ciao", U"juventus", U"amoremio", U"wachtwoord", U"welkom",
+    U"losenord", U"hejsan", U"woaini", U"sakura",
+    U"пароль", U"привет", U"любовь", U"密码", U"我爱你", U"パスワード", U"さくら", U"비밀번호", U"사랑해", U"كلمةالسر", U"حبيبي"
+};
+#define LOG10_COMUNS 4.0         /* a lista inteira com caixa, trocas e acentos: umas 10 mil tentativas */
+
+static uint32_t minuscula(uint32_t c) {
+    if ((c >= 'A' && c <= 'Z') || (c >= 0xC0 && c <= 0xDE && c != 0xD7) || (c >= 0x410 && c <= 0x42F)) return c + 0x20;
+    return c >= 0x400 && c <= 0x40F ? c + 0x50 : c;
+}
+
+/* Classe (CL_*) do caractere. O cirilico tem maiusculas e minusculas como o
+   latim; letras acentuadas e de alfabetos sem caixa contam como simbolo. */
+static int classe_de(uint32_t c) {
+    if (c >= '0' && c <= '9') return CL_DIGITO;
+    uint32_t m = minuscula(c);
+    if ((m >= 'a' && m <= 'z') || (m >= 0x430 && m <= 0x45F)) return m == c ? CL_MINUSCULA : CL_MAIUSCULA;
+    return CL_SIMBOLO;
+}
+
+static int eh_letra(uint32_t c) {
+    if (c < 0xC0) return classe_de(c) & (CL_MINUSCULA | CL_MAIUSCULA);
+    return !(c >= 0x2000 && c <= 0x303F) && !(c >= 0x1F000 && c <= 0x1FFFF);   /* pontuacao, simbolos e emojis */
+}
+
+/* Separa a senha em caracteres e devolve quantos sao. Conta um so o que o
+   jogador ve como um so: letra + acento separado, emoji com tom de pele,
+   emojis unidos (familias), bandeiras. Algarismos arabes e de largura
+   inteira viram 0-9. */
+static int separar(const char *senha, uint32_t *c) {
+    int n = 0, unir = 0, meiaBandeira = 0;
+    uint32_t v;
+    for (int b; n < MAX_ANALISE && (b = utf8_ler(senha, &v)) > 0; senha += b) {
+        int bandeira = v >= 0x1F1E6 && v <= 0x1F1FF;
+        int completa = unir || (bandeira && meiaBandeira) || v == 0x200D ||
+                       (v >= 0x300 && v <= 0x36F) || (v >= 0xFE00 && v <= 0xFE0F) ||
+                       (v >= 0x1F3FB && v <= 0x1F3FF) || (v >= 0xE0020 && v <= 0xE007F);
+        unir = v == 0x200D;
+        meiaBandeira = bandeira && !meiaBandeira;
+        if (completa && n > 0) continue;
+        if (v >= 0x660 && v <= 0x669) v = '0' + (v - 0x660);
+        if (v >= 0x6F0 && v <= 0x6F9) v = '0' + (v - 0x6F0);
+        if (v >= 0xFF10 && v <= 0xFF19) v = '0' + (v - 0xFF10);
+        c[n++] = v;
+    }
+    return n;
+}
+
+static int alfabeto_de(const uint32_t *c, int n, int *classes) {
+    int grande[QTD(ALFABETOS_GRANDES)] = {0};
+    *classes = 0;
+    for (int i = 0; i < n; i++) {
+        *classes |= classe_de(c[i]);
+        for (size_t g = 0; g < QTD(ALFABETOS_GRANDES); g++)
+            if (c[i] >= ALFABETOS_GRANDES[g].primeiro && c[i] <= ALFABETOS_GRANDES[g].ultimo) grande[g] = 1;
+    }
+    int tamanho = tamanho_alfabeto(*classes);
+    for (size_t g = 0; g < QTD(ALFABETOS_GRANDES); g++) if (grande[g]) tamanho += ALFABETOS_GRANDES[g].tamanho;
+    return tamanho;
+}
+
+static int contar_distintos(const uint32_t *c, int n) {
+    int distintos = 0;
+    for (int i = 0; i < n; i++) {
+        int j = 0;
+        while (c[j] != c[i]) j++;
+        if (j == i) distintos++;
+    }
+    return distintos;
+}
+
+/* Trechos de 4+ caracteres que seguem uma das LINHAS, para a frente ou para
+   tras, sem diferenciar maiusculas. Devolve a soma dos excessos (tamanho - 1). */
+static int reducao_linhas(const uint32_t *c, int n, int *padroes) {
     int reducao = 0;
     int i = 0;
-    while (i < len) {
-        int melhor = 0;
-        for (int l = 0; l < 4; l++) {
-            const char *linha = LINHAS[l];
-            int tl = (int)strlen(linha);
-            for (int dir = -1; dir <= 1; dir += 2) {
-                for (int p = 0; p < tl; p++) {
+    while (i < n) {
+        int melhor = 0, padrao = 0;
+        for (size_t l = 0; l < QTD(LINHAS); l++) {
+            const uint32_t *linha = LINHAS[l].ordem;
+            for (int p = 0; linha[p]; p++) {
+                for (int dir = -1; dir <= 1; dir += 2) {
                     int k = 0;
-                    while (i + k < len) {
-                        int q = p + dir * k;
-                        if (q < 0 || q >= tl) break;
-                        if (tolower((unsigned char)s[i + k]) != linha[q]) break;
-                        k++;
-                    }
-                    if (k > melhor) melhor = k;
+                    while (i + k < n && p + dir * k >= 0 && minuscula(c[i + k]) == linha[p + dir * k]) k++;
+                    if (k > melhor) { melhor = k; padrao = LINHAS[l].padrao; }
                 }
             }
         }
-        if (melhor >= 4) { reducao += melhor - 1; i += melhor; }
+        if (melhor >= 4) { reducao += melhor - 1; *padroes |= padrao; i += melhor; }
         else i++;
     }
     return reducao;
 }
 
 /* Sequencias de codigos consecutivos ("abcd", "4321") com 3+ chars. */
-static int reducao_sequencia(const char *s, int len, int *achou) {
+static int entra_em_sequencia(uint32_t c) { return c >= 0x80 || classe_de(c) != CL_SIMBOLO; }
+static int reducao_sequencia(const uint32_t *c, int n, int *padroes) {
     int reducao = 0;
     int i = 0;
-    *achou = 0;
-    while (i < len - 2) {
-        int passo = (unsigned char)s[i + 1] - (unsigned char)s[i];
-        if ((passo == 1 || passo == -1) && isalnum((unsigned char)s[i])) {
+    while (i < n - 2) {
+        uint32_t passo = c[i + 1] - c[i];   /* sem sinal: 1 ou "-1" */
+        if ((passo == 1 || passo == UINT32_MAX) && entra_em_sequencia(c[i])) {
             int k = 1;
-            while (i + k < len && (unsigned char)s[i + k] - (unsigned char)s[i + k - 1] == passo &&
-                   isalnum((unsigned char)s[i + k]))
-                k++;
+            while (i + k < n && c[i + k] - c[i + k - 1] == passo && entra_em_sequencia(c[i + k])) k++;
             if (k >= 3) {
                 reducao += k - 1;
-                if (k >= 4 || k == len) *achou = 1;
+                if (k >= 4 || k == n) *padroes |= PD_SEQUENCIA;
                 i += k;
                 continue;
             }
@@ -131,57 +236,101 @@ static int reducao_sequencia(const char *s, int len, int *achou) {
     return reducao;
 }
 
-AnaliseSenha fb_analisar(const char *senha) {
-    AnaliseSenha a;
-    memset(&a, 0, sizeof(a));
+/* log10 de quantas tentativas cobrem estes n caracteres, descontando
+   sequencias, linhas do teclado e repeticoes. Anota os padroes achados. */
+static double combinacoes(const uint32_t *c, int n, int *padroes) {
+    int classes;
+    double logAlf = log10((double)alfabeto_de(c, n, &classes));
 
-    /* So os bytes ASCII contam para sequencias/teclado; caracteres
-       nao-ASCII (e, c, emoji...) contam como "simbolo". */
-    char ascii[256];
-    int lenAscii = 0;
-    int distintos[256] = {0};
-    int qtdDistintos = 0;
+    int reducao = reducao_sequencia(c, n, padroes);
+    int redLinhas = reducao_linhas(c, n, padroes);
+    if (redLinhas > reducao) reducao = redLinhas;
 
-    for (const unsigned char *p = (const unsigned char *)senha; *p; p++) {
-        if ((*p & 0xC0) == 0x80) continue;          /* byte de continuacao UTF-8 */
-        a.comprimento++;
-        if (*p >= 0x80) { a.classes |= CL_SIMBOLO; continue; }
-        if (lenAscii < (int)sizeof(ascii) - 1) ascii[lenAscii++] = (char)*p;
-        if (!distintos[*p]) { distintos[*p] = 1; qtdDistintos++; }
-        if (islower(*p)) a.classes |= CL_MINUSCULA;
-        else if (isupper(*p)) a.classes |= CL_MAIUSCULA;
-        else if (isdigit(*p)) a.classes |= CL_DIGITO;
-        else a.classes |= CL_SIMBOLO;
-    }
-    ascii[lenAscii] = '\0';
-
-    if (a.comprimento == 0) return a;
-
-    a.tamanhoAlfabeto = tamanho_alfabeto(a.classes);
-    double logAlf = log10((double)a.tamanhoAlfabeto);
-
-    if (a.classes == CL_DIGITO) a.padroes |= PD_SO_DIGITO;
-
-    int achouSeq = 0;
-    int reducao = reducao_sequencia(ascii, lenAscii, &achouSeq);
-    if (achouSeq) a.padroes |= PD_SEQUENCIA;
-
-    int redTeclado = reducao_teclado(ascii, lenAscii);
-    if (redTeclado > 0) a.padroes |= PD_TECLADO;
-    if (redTeclado > reducao) reducao = redTeclado;
-
-    double compEfetivo = a.comprimento - reducao;
+    int compEfetivo = n - reducao;
     if (compEfetivo < 1) compEfetivo = 1;
     double log10C = compEfetivo * logAlf;
 
     /* Poucos caracteres diferentes: o atacante so precisa combinar
        esses poucos -> espaco bem menor. */
-    if (a.comprimento >= 3 && (qtdDistintos <= 2 || qtdDistintos * 3 <= a.comprimento)) {
-        a.padroes |= PD_REPETICAO;
-        double alt = qtdDistintos * logAlf + log10((double)a.comprimento) +
-                     a.comprimento * log10((double)(qtdDistintos > 1 ? qtdDistintos : 1));
+    int distintos = contar_distintos(c, n);
+    if (n >= 3 && (distintos <= 2 || distintos * 3 <= n)) {
+        *padroes |= PD_REPETICAO;
+        double alt = distintos * logAlf + log10((double)n) + n * log10((double)distintos);
         if (alt < log10C) log10C = alt;
     }
+    return log10C;
+}
+
+/* Forma de um caractere para comparar com a lista de comuns: sem caixa, sem
+   acento e com as trocas de sempre desfeitas ("P@ssw0rd" -> "password"). */
+static uint32_t forma_basica(uint32_t c) {
+    static const char SEM_ACENTO[] = "aaaaaaaceeeeiiiidnooooo/ouuuuypy";   /* U+00E0 a U+00FF */
+    c = minuscula(c);
+    if (c >= 0xE0 && c <= 0xFF) c = (uint32_t)SEM_ACENTO[c - 0xE0];
+    switch (c) {
+        case '4': case '@': return 'a';
+        case '8': return 'b';
+        case '3': return 'e';
+        case '9': return 'g';
+        case '1': case '!': case '|': case 'l': return 'i';
+        case '0': return 'o';
+        case '5': case '$': return 's';
+        case '7': return 't';
+        default: return c;
+    }
+}
+
+/* A senha e uma das COMUNS, mesmo repetida ("senhasenha") ou com algarismos
+   e simbolos em volta? Se for, devolve 1 e onde ela comeca e termina. */
+static int achar_comum(const uint32_t *c, int n, int *inicio, int *fim) {
+    int antes = 0, depois = n;   /* ate onde vao os enfeites de cada lado */
+    while (antes < n && !eh_letra(c[antes])) antes++;
+    while (depois > 0 && !eh_letra(c[depois - 1])) depois--;
+
+    int achou = 0;
+    for (size_t p = 0; p < QTD(COMUNS); p++) {
+        const uint32_t *palavra = COMUNS[p];
+        int tam = 0, temLetra = 0;
+        for (; palavra[tam]; tam++) if (eh_letra(palavra[tam])) temLetra = 1;
+        for (int i = 0; i <= antes && i + tam <= n; i++) {
+            int k = 0;
+            while (i + k < n && forma_basica(c[i + k]) == forma_basica(palavra[k % tam])) k++;
+            k -= k % tam;   /* so palavras inteiras */
+            if (k == 0 || i + k < depois) continue;
+            if (!temLetra && k != n) continue;   /* "123456" dentro de um numero maior nao diz nada */
+            if (!achou || k > *fim - *inicio) { *inicio = i; *fim = i + k; }
+            achou = 1;
+        }
+    }
+    return achou;
+}
+
+AnaliseSenha fb_analisar(const char *senha) {
+    AnaliseSenha a;
+    memset(&a, 0, sizeof(a));
+
+    uint32_t c[MAX_ANALISE];
+    int n = separar(senha, c);
+    if (n == 0) return a;
+
+    a.comprimento = n;
+    a.tamanhoAlfabeto = alfabeto_de(c, n, &a.classes);
+    if (a.classes == CL_DIGITO) a.padroes |= PD_SO_DIGITO;
+    double log10C = combinacoes(c, n, &a.padroes);
+
+    /* Senha comum: o ataque comeca por ela. Cada enfeite so multiplica as
+       tentativas por 10, ou menos, se os enfeites tambem seguirem um padrao. */
+    int inicio = 0, fim = 0;
+    if (achar_comum(c, n, &inicio, &fim)) {
+        a.padroes |= PD_COMUM;
+        int ignorado = 0;
+        double enfeites = 0.0;
+        if (inicio > 0) enfeites += combinacoes(c, inicio, &ignorado);
+        if (fim < n) enfeites += combinacoes(c + fim, n - fim, &ignorado);
+        double comum = LOG10_COMUNS + fmin(enfeites, inicio + n - fim);
+        if (comum < log10C) log10C = comum;
+    }
+    hash_apagar(c, sizeof(c));
 
     a.log10Combinacoes = log10C;
     a.bitsEntropia = log10C / log10(2.0);

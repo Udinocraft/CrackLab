@@ -108,26 +108,31 @@ def _sanitizadores():
         return opcoes if ok and subprocess.run([saida], capture_output=True).returncode == 0 else ()
 
 
-def rodar_teste_c(nome, *modulos, opcoes=()):
-    """Compila tests/c/<nome>.c com os modulos dados do servidor (e o Argon2,
-    se Hash.c estiver entre eles) e roda. Devolve o resultado do processo."""
+def _compilar(argumentos):
+    r = subprocess.run([compilador(), "-std=c11", "-g", "-w", *argumentos], capture_output=True, text=True)
+    if r.returncode != 0:
+        raise AssertionError(f"nao compilou:\n{r.stderr}")
+
+
+def rodar_teste_c(nome, *modulos, biblioteca_argon2=False):
+    """Compila tests/c/<nome>.c com os modulos dados do servidor (e o Argon2, se
+    pedido ou se Hash.c estiver entre eles) e roda. Devolve o resultado do processo."""
     if not compilador():
         raise unittest.SkipTest("sem compilador C")
     argon2 = os.path.join(FONTES, "third_party", "argon2")
-    fontes = [os.path.join(AQUI, "c", f"{nome}.c"), *(os.path.join(FONTES, m) for m in modulos)]
-    if "Hash.c" in modulos or "Hash.c" in opcoes:
-        fontes += [os.path.join(argon2, "src", f) for f in
-                   ("argon2.c", "core.c", "encoding.c", "ref.c", "thread.c", os.path.join("blake2", "blake2b.c"))]
+    inclui = ["-I", FONTES, "-I", os.path.join(argon2, "include"), "-I", os.path.join(argon2, "src")]
     with tempfile.TemporaryDirectory() as d:
-        saida = os.path.join(d, nome)
-        comando = [compilador(), "-std=c11", "-O1", "-g", "-w", *_sanitizadores(),
-                   *(o for o in opcoes if o.startswith("-")),
-                   "-I", FONTES, "-I", os.path.join(argon2, "include"), "-I", os.path.join(argon2, "src"),
-                   *fontes, "-pthread", "-lm", "-o", saida]
-        r = subprocess.run(comando, capture_output=True, text=True)
-        if r.returncode != 0:
-            raise AssertionError(f"{nome}.c nao compilou:\n{r.stderr}")
-        return subprocess.run([saida], cwd=d, capture_output=True, text=True, timeout=120)
+        partes = [os.path.join(AQUI, "c", f"{nome}.c"), *(os.path.join(FONTES, m) for m in modulos)]
+        if biblioteca_argon2 or "Hash.c" in modulos:
+            # a parte: com os sanitizadores, so esta biblioteca levaria 4 s para compilar
+            biblioteca = os.path.join(d, "argon2.so")
+            _compilar(["-O2", "-shared", "-fPIC", *inclui, "-pthread", "-o", biblioteca, *(
+                os.path.join(argon2, "src", f) for f in
+                ("argon2.c", "core.c", "encoding.c", "ref.c", "thread.c", os.path.join("blake2", "blake2b.c")))])
+            partes += [biblioteca, f"-Wl,-rpath,{d}"]
+        programa = os.path.join(d, nome)
+        _compilar(["-O1", *_sanitizadores(), *inclui, *partes, "-pthread", "-lm", "-o", programa])
+        return subprocess.run([programa], cwd=d, capture_output=True, text=True, timeout=120)
 
 
 def idiomas():

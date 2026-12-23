@@ -1,39 +1,31 @@
 /*
  * Aleatorio.c - ver Aleatorio.h
  */
+#define _DEFAULT_SOURCE   /* getentropy() */
 #include "Aleatorio.h"
 
-#include <stdio.h>
 #include <stdint.h>
-#include <time.h>
-#include <stdlib.h>
+#include <stdio.h>
+#include <unistd.h>
+#include <sys/random.h>
 
-int aleatorio_bytes(void *buf, size_t n) {
-    FILE *f = fopen("/dev/urandom", "rb");
-    if (f) {
-        size_t lidos = fread(buf, 1, n, f);
-        fclose(f);
-        if (lidos == n) return 0;
+int aleatorio_bytes(void *buf, size_t n) { return getentropy(buf, n) == 0 ? 0 : -1; }
+
+static uint32_t sortear(void) {
+    uint32_t x;
+    if (aleatorio_bytes(&x, sizeof(x)) != 0) {
+        fputs("getentropy() falhou no meio de um sorteio: encerrando para nao seguir com valores previsiveis.\n", stderr);
+        _exit(1);
     }
-    /* Fallback (nao deveria acontecer em Linux/macOS): rand() nao e
-       seguro, mas mantem o jogo funcionando. */
-    static int semeado = 0;
-    if (!semeado) { srand((unsigned)time(NULL)); semeado = 1; }
-    unsigned char *p = (unsigned char *)buf;
-    for (size_t i = 0; i < n; i++) p[i] = (unsigned char)(rand() & 0xFF);
-    return -1;
+    return x;
 }
 
 int aleatorio_int(int n) {
     if (n <= 1) return 0;
     uint32_t limite = UINT32_MAX - (UINT32_MAX % (uint32_t)n); /* evita vies do modulo */
     uint32_t x;
-    do { aleatorio_bytes(&x, sizeof(x)); } while (x >= limite);
+    do { x = sortear(); } while (x >= limite);
     return (int)(x % (uint32_t)n);
 }
 
-double aleatorio_real(void) {
-    uint32_t x;
-    aleatorio_bytes(&x, sizeof(x));
-    return (double)x / 4294967296.0;
-}
+double aleatorio_real(void) { return (double)sortear() / 4294967296.0; }

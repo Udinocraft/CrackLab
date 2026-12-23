@@ -47,8 +47,8 @@ typedef struct {
     char codificado[HASH_CODIFICADO_TAM]; /* $argon2id$v=19$m=...,t=...,p=...$salt$hash */
 } HashSenha;
 
-/* Cria o hash Argon2id de 'senha' com salt aleatorio novo.
-   Retorna 0 se deu certo. */
+/* Cria o hash Argon2id de 'senha' com salt aleatorio novo. Retorna 0 se
+   deu certo e -1 se faltou salt seguro ou memoria (ai nao ha hash). */
 int hash_criar(const char *senha, HashSenha *saida);
 
 /* Calcula o Argon2id de 'candidato' com o MESMO salt/parametros de

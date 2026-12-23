@@ -17,16 +17,12 @@ int hash_criar(const char *senha, HashSenha *saida) {
     saida->t_custo = ARGON2_JOGO_T;
     saida->m_custo = ARGON2_JOGO_M;
     saida->paralelismo = ARGON2_JOGO_P;
-    aleatorio_bytes(saida->salt, SALT_TAM);
+    if (aleatorio_bytes(saida->salt, SALT_TAM) != 0) return -1;
 
-    size_t len = strlen(senha);
-    int r = argon2id_hash_raw(saida->t_custo, saida->m_custo, saida->paralelismo,
-                              senha, len, saida->salt, SALT_TAM, saida->hash, HASH_TAM);
-    if (r != ARGON2_OK) return -1;
-
-    r = argon2id_hash_encoded(saida->t_custo, saida->m_custo, saida->paralelismo,
-                              senha, len, saida->salt, SALT_TAM, HASH_TAM,
-                              saida->codificado, sizeof(saida->codificado));
+    /* uma derivacao so da os dois formatos: os bytes e o texto $argon2id$... */
+    int r = argon2_hash(saida->t_custo, saida->m_custo, saida->paralelismo, senha, strlen(senha),
+                        saida->salt, SALT_TAM, saida->hash, HASH_TAM,
+                        saida->codificado, sizeof(saida->codificado), Argon2_id, ARGON2_VERSION_NUMBER);
     return r == ARGON2_OK ? 0 : -1;
 }
 

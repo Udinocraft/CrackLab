@@ -21,6 +21,15 @@ class TestUnidades(unittest.TestCase):
     def test_json(self):
         self.conferir("teste_json", "Json.c", "Utf8.c")
 
+    def test_aleatorio(self):
+        self.conferir("teste_aleatorio")
+
+    def test_hash(self):
+        self.conferir("teste_hash", "Aleatorio.c", biblioteca_argon2=True)
+
+    def test_senha(self):
+        self.conferir("teste_senha", "ForcaBruta.c", "Utf8.c", "Hash.c", "Sha256.c", "Aleatorio.c", "Config.c")
+
 
 if __name__ == "__main__":
     unittest.main()
