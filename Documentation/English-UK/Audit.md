@@ -76,7 +76,7 @@ The measurements below come from a Linux container with 4 cores. Times vary from
 **1. Impostor visible in the API response** — `Api.c`, `base_conversa`
 
 - **Cause:** each line went to the browser with the text's internal key, and the impostor's starts with `se.v.imp`. Opening the Network tab was enough. Besides that, each option's `slot` was its internal number, the same in every match.
-- **Fix:** the API sends a neutral code (`se.c.7600bde7`), and the 16 language files use the same codes. `slot` is now only the position on the screen, shuffled by the server. The identity stays on the server until the match ends.
+- **Fix:** the API sends a neutral code (`se.c.7600bde7`), and the 16 language files use the same codes. `slot` is now only the position on the screen, shuffled by the server. The identity stays on the server until the match ends or the player spends a verification on that contact.
 - **Test:** `test_engsocial.py`.
 
 **2. Match in use wiped** — `Api.c`, `sessao_nova`
@@ -283,6 +283,7 @@ No legitimate request was cut by the 10 s deadline, and the server ended the tes
 | Impostor | The codes take the answer off the network, but the source is open and they can be recomputed. The text and the way each contact replies still give hints, and that is part of the game |
 | Common passwords | 122 passwords, 11 outside the Latin alphabet |
 | Accented letters and alphabets without capitals | Counted as "symbols" in the tags on the screen |
+| `Content-Length` header | Letters after the number are ignored (`12abc` counts as 12). It does no harm, because each connection serves a single request |
 | macOS | Not tested yet |
 | Translations of the three new texts | Made with AI, not reviewed by native speakers |
 

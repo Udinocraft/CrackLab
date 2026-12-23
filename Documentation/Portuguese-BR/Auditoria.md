@@ -76,7 +76,7 @@ As medidas abaixo são de um container Linux com 4 núcleos. Os tempos mudam de 
 **1. Impostor visível na resposta da API** — `Api.c`, `base_conversa`
 
 - **Causa:** cada fala ia para o navegador com a chave interna do texto, e a do impostor começa com `se.v.imp`. Bastava abrir a aba Rede. Além disso, o `slot` de cada opção era o número interno dela, igual em todas as partidas.
-- **Correção:** a API manda um código neutro (`se.c.7600bde7`), e os 16 arquivos de idioma usam os mesmos códigos. O `slot` passou a ser só a posição na tela, que o servidor sorteia. A identidade fica no servidor até a partida acabar.
+- **Correção:** a API manda um código neutro (`se.c.7600bde7`), e os 16 arquivos de idioma usam os mesmos códigos. O `slot` passou a ser só a posição na tela, que o servidor sorteia. A identidade fica no servidor até a partida acabar ou o jogador gastar uma verificação naquele contato.
 - **Teste:** `test_engsocial.py`.
 
 **2. Partida em uso apagada** — `Api.c`, `sessao_nova`
@@ -283,6 +283,7 @@ Nenhum pedido legítimo foi cortado pelo prazo de 10 s, e o servidor terminou o 
 | Impostor | Os códigos tiram a resposta da rede, mas o código é aberto e dá para recalculá-los. O texto e o jeito de responder continuam dando pistas, e isso faz parte do jogo |
 | Senhas comuns | 122 senhas, 11 fora do alfabeto latino |
 | Letras acentuadas e alfabetos sem maiúsculas | Contam como "símbolos" nas etiquetas da tela |
+| Cabeçalho `Content-Length` | Letras depois do número são ignoradas (`12abc` vale 12). Não causa dano, porque cada conexão atende um pedido só |
 | macOS | Ainda não testado |
 | Traduções dos três textos novos | Feitas com IA, sem revisão de falantes nativos |
 

@@ -454,7 +454,7 @@ Text conversations with reply options. **There is no timer.**
 | Leaked too much information | ❌ Lost |
 | Reported too many genuine contacts | ❌ Lost |
 
-**Lines as codes.** A line's internal key says whose it is: `se.v.imp.irmao.1.o` is the second message from the impostor posing as the brother. So the API sends, and the language files use, only a code: `se.c.7600bde7`, the 32-bit FNV-1a of the key. Each reply option is identified by its position on the screen (`slot`, from 0 to 2), which the server shuffles. The impostor's identity only comes out when the match ends.
+**Lines as codes.** A line's internal key says whose it is: `se.v.imp.irmao.1.o` is the second message from the impostor posing as the brother. So the API sends, and the language files use, only a code: `se.c.7600bde7`, the 32-bit FNV-1a of the key. Each reply option is identified by its position on the screen (`slot`, from 0 to 2), which the server shuffles. The impostor's identity only comes out when the match ends or when the player spends a verification on them.
 
 To translate or review the lines, this listing shows the code, the internal key and the text side by side:
 

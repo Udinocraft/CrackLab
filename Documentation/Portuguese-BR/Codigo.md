@@ -450,7 +450,7 @@ Conversas por mensagens com opções de resposta. **Não há cronômetro.**
 | Vazou informações demais | ❌ Perdeu |
 | Denunciou contatos verdadeiros demais | ❌ Perdeu |
 
-**Falas em código.** A chave interna de uma fala diz de quem ela é: `se.v.imp.irmao.1.o` é a segunda mensagem do impostor que se passa pelo irmão. Por isso a API manda, e os arquivos de idioma usam, só um código: `se.c.7600bde7`, o FNV-1a de 32 bits da chave. Cada opção de resposta é identificada pela posição na tela (`slot`, de 0 a 2), que o servidor sorteia. Quem é o impostor só sai no fim da partida.
+**Falas em código.** A chave interna de uma fala diz de quem ela é: `se.v.imp.irmao.1.o` é a segunda mensagem do impostor que se passa pelo irmão. Por isso a API manda, e os arquivos de idioma usam, só um código: `se.c.7600bde7`, o FNV-1a de 32 bits da chave. Cada opção de resposta é identificada pela posição na tela (`slot`, de 0 a 2), que o servidor sorteia. Quem é o impostor só sai no fim da partida ou quando o jogador gasta uma verificação nele.
 
 Para traduzir ou revisar as falas, esta listagem mostra o código, a chave interna e o texto lado a lado:
 
