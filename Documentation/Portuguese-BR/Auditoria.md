@@ -261,11 +261,12 @@ Nenhum pedido legítimo foi cortado pelo prazo de 10 s, e o servidor terminou o 
 
 | Verificação | Resultado |
 |---|---|
-| CORS | O navegador só fala com o domínio da Vercel, então não há CORS. O servidor não manda nenhum cabeçalho que libere outros sites |
+| CORS | O navegador só fala com o domínio da Vercel, então não há CORS. O servidor em C não manda nenhum cabeçalho que libere outros sites; a Vercel libera só os arquivos da interface, que já são públicos |
 | Outro site tentando usar a API | Consulta prévia (`OPTIONS`): `405`. Formulário ou texto simples: `415` |
 | `Host` | Conferido no modo local (`403`); livre no modo público, onde o domínio vem do proxy |
 | HTTPS | Vem da Vercel e do Render. O `vercel.json` chama o Render por `https://`, e a interface só usa endereços relativos |
 | Disco | No modo público nada é gravado, e o programa roda sem permissão de escrita |
+| Site no ar, ainda com a versão anterior | Página e API respondem por HTTPS, e as proteções contra outros sites funcionam ([detalhes](Vercel.md#10-verificação-em-produção)) |
 
 **Versões misturadas durante a publicação:** a Vercel fica pronta minutos antes do Render. A interface nova com o servidor anterior funciona nos cinco modos. O contrário só acontece numa página aberta antes da publicação: a engenharia social e as conversas do Administrador mostram códigos no lugar das falas até a pessoa recarregar. Para desfazer a publicação, volte as duas partes juntas ([detalhes](Vercel.md#8-fluxo-de-publicação)).
 
@@ -291,7 +292,7 @@ Dois pontos que estavam em aberto agora têm teste: as falhas simuladas de `mall
 
 ## 9. Recomendações
 
-1. **Limite por endereço.** É a proteção que falta contra quem abre muitas conexões ou partidas. O lugar mais simples é a Vercel, que vê o endereço de cada visitante; o servidor em C só vê o do proxy.
+1. **Limite por endereço.** É a proteção que falta contra quem abre muitas conexões ou partidas. O lugar mais simples é a Vercel, que vê o endereço de cada visitante; o servidor em C só vê o do proxy. Como o endereço do Render é público, o servidor também precisaria recusar quem não vem pela Vercel, por exemplo com um segredo num cabeçalho.
 2. **Testes automáticos no GitHub.** A suíte leva menos de um minuto e poderia conferir cada pull request antes do merge.
 3. **Revisão das traduções** por falantes nativos, começando por "senha comum", "servidor cheio" e "partida que não existe mais".
 4. **Compilar com o Clang de vez em quando.** A escrita fora do vetor só aparecia com ele.

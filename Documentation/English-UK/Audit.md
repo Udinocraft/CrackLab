@@ -261,11 +261,12 @@ No legitimate request was cut by the 10 s deadline, and the server ended the tes
 
 | Check | Result |
 |---|---|
-| CORS | The browser only talks to the Vercel domain, so there is no CORS. The server sends no header that opens it to other sites |
+| CORS | The browser only talks to the Vercel domain, so there is no CORS. The C server sends no header that opens it to other sites; Vercel only opens the interface files, which are public anyway |
 | Another site trying to use the API | Preflight request (`OPTIONS`): `405`. Form or plain text: `415` |
 | `Host` | Checked in local mode (`403`); free in public mode, where the domain comes from the proxy |
 | HTTPS | Comes from Vercel and Render. `vercel.json` calls Render over `https://`, and the interface only uses relative addresses |
 | Disk | In public mode nothing is written, and the program runs without write permission |
+| Live site, still on the previous version | Page and API answer over HTTPS, and the protections against other sites work ([details](Vercel.md#10-checks-in-production)) |
 
 **Mixed versions during deployment:** Vercel is ready minutes before Render. The new interface with the previous server works in all five modes. The opposite only happens on a page opened before the deployment: social engineering and the Administrator's chats show codes instead of the lines until the person reloads. To undo the deployment, roll back both parts together ([details](Vercel.md#8-deployment-flow)).
 
@@ -291,7 +292,7 @@ Two points that were open now have tests: simulated `malloc` and `getentropy` fa
 
 ## 9. Recommendations
 
-1. **A limit per address.** It is the protection still missing against someone who opens many connections or matches. The simplest place is Vercel, which sees each visitor's address; the C server only sees the proxy's.
+1. **A limit per address.** It is the protection still missing against someone who opens many connections or matches. The simplest place is Vercel, which sees each visitor's address; the C server only sees the proxy's. As the Render address is public, the server would also have to refuse whoever does not come through Vercel, for example with a secret in a header.
 2. **Automated tests on GitHub.** The suite takes less than a minute and could check every pull request before merging.
 3. **Translation review** by native speakers, starting with "common password", "server full" and "match no longer there".
 4. **Compile with Clang now and then.** The write past the array only showed with it.

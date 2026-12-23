@@ -312,6 +312,15 @@ server: Vercel
 
 Também foram conferidos `sitemap.xml` (status 200, endereço correto) e o arquivo de verificação do Google.
 
+Na [auditoria](Auditoria.md), em 23/12/2026, o site no ar foi conferido de novo, só com consultas de leitura. Ele ainda rodava a versão anterior às correções:
+
+| Verificação | Resultado |
+|---|---|
+| HTTPS | Página e API respondem, e a Vercel manda `strict-transport-security` (o navegador passa a usar só HTTPS) |
+| Render dormindo | 12,6 s na primeira resposta, 0,4 s na seguinte |
+| Outro site chamando a API | `OPTIONS`: `405`; texto simples: `415`; nenhum cabeçalho que libere a leitura |
+| Interface publicada | 37 arquivos comparados, todos iguais aos da `main` |
+
 ---
 
 ## 11. Limitações e custos
@@ -322,6 +331,7 @@ Também foram conferidos `sitemap.xml` (status 200, endereço correto) e o arqui
 | Primeira visita lenta | Até ~1 minuto quando o servidor do Render está dormindo |
 | Partidas em andamento | Perdidas se o Render reiniciar o container |
 | Limite de uso | Por conexões simultâneas (64) e partidas abertas (4.096), não por pessoa |
+| Endereço do Render público | Dá para chamar `cracklab-api.onrender.com` direto, sem passar pela Vercel. As regras do servidor valem do mesmo jeito, mas um limite criado só na Vercel não valeria |
 | Pré-visualizações da Vercel | Os endereços individuais de cada publicação pedem login da Vercel; o público usa o domínio de produção |
 | Domínio | `cracklab-two.vercel.app`, escolhido automaticamente pela Vercel. Pode ser trocado, mas aí é preciso atualizar `index.html`, `robots.txt`, `sitemap.xml` e o Search Console |
 
