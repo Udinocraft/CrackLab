@@ -2,7 +2,7 @@
 
 > O que o agente de IA Claude Code fez no CrackLab, como trabalhou, quais decisões ficaram com o autor e como o trabalho foi verificado.
 >
-> **Versão:** 3.0 · **Idioma:** Português (Brasil) · **Outros relatórios:** [Código](Codigo.md) · [HTTP](HTTP.md) · [Vercel](Vercel.md)
+> **Versão:** 3.0 · **Idioma:** Português (Brasil) · **Outros relatórios:** [Código](Codigo.md) · [HTTP](HTTP.md) · [Vercel](Vercel.md) · [Auditoria](Auditoria.md)
 
 ---
 
@@ -56,6 +56,8 @@ No CrackLab, o agente rodou numa **sessão na nuvem**, num container isolado com
 | SEO (metadados, sitemap, robots, imagem de compartilhamento) | | ✅ |
 | Testes automatizados (navegador, idiomas, Docker) | | ✅ |
 | Testes jogando e aprovação final | ✅ | |
+| Engenharia reversa do servidor no Ghidra e lista dos 16 problemas da auditoria | ✅ | |
+| Reprodução, correção e testes dos 16 problemas | Revisão | ✅ |
 | Merge dos pull requests na `main` | ✅ | |
 | Estes relatórios | Pedido e revisão | ✅ |
 
@@ -145,6 +147,19 @@ Estes relatórios (em português e inglês), as capturas de tela em `assets/docs
 | Idiomas | 16 (559 chaves de texto cada) |
 | Capturas de tela para README e relatórios | 30 (português e inglês) |
 
+### 4.6 Auditoria do servidor
+
+O autor analisou o servidor com o Ghidra e listou 16 problemas. O agente reproduziu cada um no código original, corrigiu, mediu de novo e escreveu os testes. O [relatório da auditoria](Auditoria.md) traz as causas, as medidas e os limites que continuam.
+
+| Commit | Data | Contribuição |
+|---|---|---|
+| `6f4d89f` | 23/12/2026 | JSON e nomes sempre em UTF-8 válido, histórico com troca de arquivo, porta estrita |
+| `3b8b68d` | 23/12/2026 | Senhas em qualquer alfabeto, lista de senhas comuns, uma derivação de Argon2id, `getentropy` |
+| `8c69386` | 23/12/2026 | Servidor HTTP com prazos totais, vagas sempre devolvidas e senha fora da memória |
+| `445c00e` | 23/12/2026 | 4.096 vagas, partida em uso nunca apagada, hash fora da trava |
+| `1c63d1f` | 23/12/2026 | Impostor em segredo, tela que destrava e avisa quando uma ação falha |
+| `b021ed9` | 23/12/2026 | Escrita fora do vetor no bot defensor do DoS |
+
 ---
 
 ## 5. Decisões técnicas
@@ -195,6 +210,8 @@ Estes relatórios (em português e inglês), as capturas de tela em `assets/docs
 ---
 
 ## 8. Problemas encontrados e corrigidos
+
+Os problemas da auditoria estão no [relatório próprio](Auditoria.md). Estes são os do desenvolvimento da versão 3.0:
 
 | Problema | Causa | Correção |
 |---|---|---|

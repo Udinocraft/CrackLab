@@ -2,7 +2,7 @@
 
 > How CrackLab was put online: the interface on Vercel, the C server on Render, how each is configured, and the preparation for Google.
 >
-> **Version:** 3.0 · **Language:** English (UK) · **Other reports:** [Code](Code.md) · [HTTP](HTTP.md) · [Claude Code](Claude-Code.md)
+> **Version:** 3.0 · **Language:** English (UK) · **Other reports:** [Code](Code.md) · [HTTP](HTTP.md) · [Claude Code](Claude-Code.md) · [Audit](Audit.md)
 >
 > **Site:** https://cracklab-two.vercel.app
 
@@ -237,6 +237,16 @@ sequenceDiagram
     R-->>D: new container live
 ```
 
+**The two parts are not ready at the same time.** Vercel publishes in seconds; Render only swaps the server after the Docker build, minutes later. The [audit](Audit.md) version changed the format of the social engineering lines, and the combinations were tested in the browser:
+
+| Interface | Server | When it happens | Result |
+|---|---|---|---|
+| New | New | After deployment | ✅ Everything works |
+| New | Previous | Between Vercel and Render being ready | ✅ Every mode works; the server fixes are not live yet |
+| Previous | New | A page opened before the deployment and not reloaded | ⚠️ Social engineering and the Administrator's chats show codes instead of the lines until it is reloaded |
+
+To undo the deployment, roll back **both parts**: the previous interface does not understand the new server's codes.
+
 | Pull request | Content |
 |---|---|
 | [Udinocraft/CrackLab#4](https://github.com/Udinocraft/CrackLab/pull/4) | Interface on Vercel, server on Render, scoreboard in the browser, `Dockerfile` and `render.yaml` |
@@ -313,7 +323,7 @@ server: Vercel
 | Cost | Zero: Vercel's free plan (Hobby) and Render's free plan (Free) |
 | Slow first visit | Up to ~1 minute while the Render server is asleep |
 | Matches in progress | Lost if Render restarts the container |
-| Usage limit | By concurrent connections (64) and sessions (512), not per person |
+| Usage limit | By concurrent connections (64) and open matches (4,096), not per person |
 | Vercel previews | The individual address of each deployment asks for a Vercel login; the public uses the production domain |
 | Domain | `cracklab-two.vercel.app`, chosen automatically by Vercel. It can be changed, but then `index.html`, `robots.txt`, `sitemap.xml` and Search Console must be updated |
 

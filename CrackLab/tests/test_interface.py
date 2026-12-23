@@ -11,7 +11,7 @@ import subprocess
 import unittest
 
 from conversas import chaves_internas, codigo
-from servidor import PASTA_WEB, Servidor, idiomas, idiomas_completos
+from servidor import PASTA_WEB, Servidor, idiomas
 
 # Carrega i18n.js com os arquivos do disco e traduz cada chave recebida, em cada idioma.
 TRADUTOR = """
@@ -36,14 +36,16 @@ def tem_node():
 
 
 class TestTextos(unittest.TestCase):
-    def test_idiomas_completos_tem_as_mesmas_chaves(self):
-        completos = idiomas_completos()
+    def test_idiomas_tem_as_mesmas_chaves_e_parametros(self):
         parametros = re.compile(r"\{(\w+)\}")
-        base = completos["pt-BR"]
-        for cod, d in completos.items():
+        base = idiomas()["pt-BR"]
+        for cod, d in idiomas().items():
             with self.subTest(idioma=cod):
-                self.assertEqual(set(base) ^ set(d), set())
-                self.assertEqual([k for k in base if set(parametros.findall(base[k])) != set(parametros.findall(d[k]))], [])
+                variante = d.pop("_base", None)   # pt-PT, en-GB e es: so trazem o que muda
+                self.assertEqual(set(d) - set(base), set())
+                if not variante:
+                    self.assertEqual(set(base) - set(d), set())
+                self.assertEqual([k for k in d if set(parametros.findall(base[k])) != set(parametros.findall(d[k]))], [])
 
     def test_chaves_escritas_no_codigo_existem(self):
         base = idiomas()["pt-BR"]

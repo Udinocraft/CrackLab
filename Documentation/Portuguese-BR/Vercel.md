@@ -2,7 +2,7 @@
 
 > Como o CrackLab foi colocado na internet: a interface na Vercel, o servidor em C no Render, a configuração de cada um e a preparação para o Google.
 >
-> **Versão:** 3.0 · **Idioma:** Português (Brasil) · **Outros relatórios:** [Código](Codigo.md) · [HTTP](HTTP.md) · [Claude Code](Claude-Code.md)
+> **Versão:** 3.0 · **Idioma:** Português (Brasil) · **Outros relatórios:** [Código](Codigo.md) · [HTTP](HTTP.md) · [Claude Code](Claude-Code.md) · [Auditoria](Auditoria.md)
 >
 > **Site:** https://cracklab-two.vercel.app
 
@@ -237,6 +237,16 @@ sequenceDiagram
     R-->>D: novo container no ar
 ```
 
+**As duas partes não ficam prontas juntas.** A Vercel publica em segundos; o Render só troca o servidor depois do build do Docker, minutos mais tarde. A versão da [auditoria](Auditoria.md) mudou o formato das falas da engenharia social, e as combinações foram testadas no navegador:
+
+| Interface | Servidor | Quando acontece | Resultado |
+|---|---|---|---|
+| Nova | Novo | Depois da publicação | ✅ Tudo funciona |
+| Nova | Anterior | Entre a Vercel e o Render ficarem prontos | ✅ Todos os modos funcionam; as correções do servidor ainda não valem |
+| Anterior | Novo | Página aberta antes da publicação e não recarregada | ⚠️ A engenharia social e as conversas do Administrador mostram códigos no lugar das falas até recarregar |
+
+Para desfazer a publicação, volte **as duas partes**: a interface anterior não entende os códigos do servidor novo.
+
 | Pull request | Conteúdo |
 |---|---|
 | [Udinocraft/CrackLab#4](https://github.com/Udinocraft/CrackLab/pull/4) | Interface na Vercel, servidor no Render, placar no navegador, `Dockerfile` e `render.yaml` |
@@ -311,7 +321,7 @@ Também foram conferidos `sitemap.xml` (status 200, endereço correto) e o arqui
 | Custo | Zero: plano gratuito da Vercel (Hobby) e do Render (Free) |
 | Primeira visita lenta | Até ~1 minuto quando o servidor do Render está dormindo |
 | Partidas em andamento | Perdidas se o Render reiniciar o container |
-| Limite de uso | Por conexões simultâneas (64) e sessões (512), não por pessoa |
+| Limite de uso | Por conexões simultâneas (64) e partidas abertas (4.096), não por pessoa |
 | Pré-visualizações da Vercel | Os endereços individuais de cada publicação pedem login da Vercel; o público usa o domínio de produção |
 | Domínio | `cracklab-two.vercel.app`, escolhido automaticamente pela Vercel. Pode ser trocado, mas aí é preciso atualizar `index.html`, `robots.txt`, `sitemap.xml` e o Search Console |
 
