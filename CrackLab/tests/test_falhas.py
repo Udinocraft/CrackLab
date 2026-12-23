@@ -1,4 +1,4 @@
-"""O servidor com pouca coisa: sem vagas, sem memoria, sem descritores e sem sorteio.
+"""O servidor com pouca coisa: sem vagas, sem memoria, sem threads, sem descritores e sem sorteio.
 
 Depois de cada aperto ele tem que voltar a atender como antes.
 """
@@ -34,7 +34,7 @@ class TestFalhas(unittest.TestCase):
     def ambiente(self):
         """Variaveis do processo em que falhar(...) liga a falha durante o 'with'."""
         return {"LD_PRELOAD": self.biblioteca,
-                **{f"CRACKLAB_{f}": os.path.join(self._pasta.name, f) for f in ("SEM_MEMORIA", "SEM_SORTEIO")}}
+                **{f"CRACKLAB_{f}": os.path.join(self._pasta.name, f) for f in ("SEM_MEMORIA", "SEM_THREADS", "SEM_SORTEIO")}}
 
     @contextlib.contextmanager
     def falhar(self, qual):
@@ -58,13 +58,14 @@ class TestFalhas(unittest.TestCase):
         finally:
             c.close()
 
-    def test_sem_memoria_nao_perde_vagas(self):
-        with Servidor(ambiente=self.ambiente()) as srv:
-            with self.falhar("SEM_MEMORIA"):
-                for i in range(80):   # mais do que as 64 vagas
-                    self.assertIn(self.pedir(srv, *ROTAS[i % len(ROTAS)]), (None, 500, 503))
-            for rota in ROTAS * 3:
-                self.assertEqual(self.pedir(srv, *rota), 200, rota)
+    def test_sem_memoria_ou_threads_nao_perde_vagas(self):
+        for falta, respostas in (("SEM_MEMORIA", (None, 500, 503)), ("SEM_THREADS", (None,))):
+            with self.subTest(falta=falta), Servidor(ambiente=self.ambiente()) as srv:
+                with self.falhar(falta):
+                    for i in range(80):   # mais do que as 64 vagas
+                        self.assertIn(self.pedir(srv, *ROTAS[i % len(ROTAS)]), respostas)
+                for rota in ROTAS * 3:
+                    self.assertEqual(self.pedir(srv, *rota), 200, rota)
 
     def test_sem_sorteio_seguro_recusa_e_continua_no_ar(self):
         with Servidor(ambiente=self.ambiente()) as srv:

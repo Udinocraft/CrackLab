@@ -1,9 +1,10 @@
 /* Biblioteca para LD_PRELOAD: enquanto existir o arquivo apontado por
-   CRACKLAB_SEM_MEMORIA ou CRACKLAB_SEM_SORTEIO, malloc/calloc/realloc ou
-   getentropy() falham no servidor. */
+   CRACKLAB_SEM_MEMORIA, CRACKLAB_SEM_THREADS ou CRACKLAB_SEM_SORTEIO,
+   malloc/calloc/realloc, pthread_create ou getentropy falham no servidor. */
 #define _GNU_SOURCE
 #include <dlfcn.h>
 #include <errno.h>
+#include <pthread.h>
 #include <stdlib.h>
 #include <unistd.h>
 
@@ -27,6 +28,13 @@ void *calloc(size_t n, size_t t) {
 void *realloc(void *p, size_t n) {
     if (falhar("CRACKLAB_SEM_MEMORIA")) { errno = ENOMEM; return NULL; }
     return __libc_realloc(p, n);
+}
+
+int pthread_create(pthread_t *t, const pthread_attr_t *a, void *(*f)(void *), void *arg) {
+    if (falhar("CRACKLAB_SEM_THREADS")) return EAGAIN;
+    int (*real)(pthread_t *, const pthread_attr_t *, void *(*)(void *), void *);
+    *(void **)&real = dlsym(RTLD_NEXT, "pthread_create");
+    return real(t, a, f, arg);
 }
 
 int getentropy(void *p, size_t n) {

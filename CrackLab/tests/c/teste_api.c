@@ -1,4 +1,4 @@
-/* Partidas por dentro: vagas, contas fora da trava, falhas e corridas entre threads (Api.c). */
+/* Partidas por dentro: vagas, contas fora da trava, falhas, corridas entre threads e jogos inteiros (Api.c). */
 #define _GNU_SOURCE
 #include <pthread.h>
 #include <stdatomic.h>
@@ -50,7 +50,7 @@ static int trava_fechada(void) {
 }
 
 #define VAGAS 4096
-typedef struct { int status; char corpo[16384]; } Volta;
+typedef struct { int status; char corpo[32768]; } Volta;
 
 static Volta pedir(const char *metodo, const char *rota, const char *consulta, const char *corpo) {
     Requisicao req;
@@ -71,12 +71,15 @@ static Volta pedir(const char *metodo, const char *rota, const char *consulta, c
 static Volta mandar(const char *rota, const char *corpo) { return pedir("POST", rota, "", corpo); }
 
 /* Comeca uma partida e guarda o id dela em 'id' (vazio se nao comecou). */
-static int comecar(const char *rota, char id[33]) {
-    Volta v = mandar(rota, "{\"dificuldade\":0}");
+static int comecar_em(const char *rota, int dificuldade, char id[33]) {
+    char corpo[32];
+    snprintf(corpo, sizeof(corpo), "{\"dificuldade\":%d}", dificuldade);
+    Volta v = mandar(rota, corpo);
     const char *p = strstr(v.corpo, "\"sessao\":\"");
     snprintf(id, 33, "%s", p ? p + 10 : "");
     return v.status;
 }
+static int comecar(const char *rota, char id[33]) { return comecar_em(rota, 0, id); }
 static int existe(const char *id) {
     char consulta[64];
     snprintf(consulta, sizeof(consulta), "sessao=%s", id);
@@ -221,7 +224,53 @@ static void testar_corridas(void) {
     }
 }
 
+static const char *const JOGADAS[QTD_INICIOS][3] = {   /* na ordem de INICIOS */
+    { "/api/fb/vitima/enviar" }, { "/api/fb/invasor/atacar" }, { "/api/sqli/vitima/rodada" }, { "/api/sqli/invasor/acao" },
+    { "/api/dos/vitima/onda" }, { "/api/dos/invasor/onda" },
+    { "/api/se/vitima/responder", "/api/se/vitima/verificar", "/api/se/vitima/denunciar" }, { "/api/se/invasor/responder" }
+};
+
+/* Um lance ao acaso, de -1 a 8: bom, repetido ou impossivel. */
+static Volta jogar_ao_acaso(int k, const char *id) {
+    int a = aleatorio_int(10) - 1, b = aleatorio_int(10) - 1, c = aleatorio_int(10) - 1;
+    char corpo[512];
+    snprintf(corpo, sizeof(corpo), "{\"sessao\":\"%s\",\"senha\":\"lua %d%d\",\"classes\":%d,\"compMin\":%d,\"compMax\":%d,"
+             "\"tecnica\":%d,\"contato\":%d,\"slot\":%d,\"comprar\":[%d,%d,%d],\"defesas\":[%d,%d,%d],\"alocacao\":[%d,%d,%d]}",
+             id, a, b, a, b, c, a, b, c, a, b, c, a, b, c, a, b, c);
+    return mandar(JOGADAS[k][aleatorio_int(JOGADAS[k][1] ? 3 : 1)], corpo);
+}
+
+/* Partidas dos cinco modos, do comeco ao fim: todas acabam, com o resultado para o placar.
+   Os sanitizadores acusam qualquer acesso fora dos vetores das simulacoes. */
+static void testar_partidas_inteiras(void) {
+    char id[33], texto[128];
+    api_iniciar(0);
+    for (int k = 0; k < QTD_INICIOS; k++) {
+        for (int p = 0; p < 100; p++) {
+            Volta v = { 0, "" };
+            int fim = 0;
+            CONFERE(comecar_em(INICIOS[k], p % DIF_TOTAL, id) == 200);
+            for (int i = 0; i < 1000 && !fim; i++) {
+                v = jogar_ao_acaso(k, id);
+                CONFERE(v.status == 200 || v.status == 400 || v.status == 409);
+                json_ler_bool(v.corpo, "fim", &fim);
+            }
+            snprintf(texto, sizeof(texto), "\"modo\":%d,\"ataque\":%d,\"dificuldade\":%d,", k % 2, k / 2, p % DIF_TOTAL);
+            CONFERE(fim && strstr(v.corpo, texto));
+            CONFERE(jogar_ao_acaso(k, id).status >= 400);
+        }
+    }
+    for (int i = 0; i < AD_S_TOTAL * AD_L_TOTAL * AD_A_TOTAL * AD_A_TOTAL; i++) {
+        int a = i % AD_A_TOTAL, b = i / AD_A_TOTAL % AD_A_TOTAL, l = i / (AD_A_TOTAL * AD_A_TOTAL);
+        snprintf(texto, sizeof(texto), a == b ? "{\"site\":%d,\"linguagem\":%d,\"aposta\":%d,\"ataques\":[%d]}"
+                 : "{\"site\":%d,\"linguagem\":%d,\"aposta\":%d,\"ataques\":[%d,%d]}", l % AD_S_TOTAL, l / AD_S_TOTAL, i % 3 - 1, a, b);
+        Volta v = mandar("/api/adm/partida", texto);
+        CONFERE(v.status == 200 && strstr(v.corpo, "\"modo\":2,"));
+    }
+}
+
 int main(void) {
+    testar_partidas_inteiras();
     testar_contas_fora_da_trava();
     testar_falhas();
     testar_vagas();

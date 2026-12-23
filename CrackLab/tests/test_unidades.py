@@ -5,6 +5,7 @@ compilador tem os dois. Sem compilador C, sao pulados.
 
     python3 -m unittest discover -s CrackLab/tests
 """
+import hashlib
 import unittest
 
 from servidor import rodar_teste_c
@@ -26,6 +27,11 @@ class TestUnidades(unittest.TestCase):
 
     def test_hash(self):
         self.conferir("teste_hash", "Aleatorio.c", biblioteca_argon2=True)
+
+    def test_sha256(self):
+        r = rodar_teste_c("teste_sha256", "Sha256.c")
+        certos = [hashlib.sha256(bytes((i * 7 + n) % 256 for i in range(n if n <= 300 else 1000000))).hexdigest() for n in range(302)]
+        self.assertEqual((r.returncode, r.stdout.split()), (0, certos), r.stderr)
 
     def test_senha(self):
         self.conferir("teste_senha", "ForcaBruta.c", "Utf8.c", "Hash.c", "Sha256.c", "Aleatorio.c", "Config.c")

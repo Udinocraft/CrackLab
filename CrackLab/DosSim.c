@@ -159,7 +159,7 @@ static void bot_defende(const DosJogo *j, int *ativas) {
     int foco = 0;
     for (int v = 1; v < DS_V_TOTAL; v++) if (j->ultimaAlocacao[v] > j->ultimaAlocacao[foco]) foco = v;
 
-    int prioridade[DS_D_TOTAL];
+    int prioridade[3 + 1 + DS_D_TOTAL];   /* contra o foco, contra o segundo vetor e o sorteio (com repetidas) */
     int n = 0;
     if (temHistorico && aleatorio_real() < REAGE[j->dif]) {
         static const int CONTRA[DS_V_TOTAL][3] = {
