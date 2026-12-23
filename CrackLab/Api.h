@@ -12,7 +12,9 @@
  * front-end so recebe o que o jogador pode ver.
  *
  * Os textos nao ficam aqui: o C devolve CHAVES (ex.:
- * "se.v.imp.irmao.1.o") e numeros; a interface traduz.
+ * "se.i.fim.sucesso") e numeros; a interface traduz. As falas
+ * das conversas vao por um codigo neutro ("se.c.1a2b3c4d"),
+ * porque a chave delas diria quem e o impostor.
  * ---------------------------------------------------------
  */
 

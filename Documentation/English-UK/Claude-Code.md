@@ -2,7 +2,7 @@
 
 > What the AI agent Claude Code did in CrackLab, how it worked, which decisions stayed with the author and how the work was checked.
 >
-> **Version:** 3.0 · **Language:** English (UK) · **Other reports:** [Code](Code.md) · [HTTP](HTTP.md) · [Vercel](Vercel.md)
+> **Version:** 3.0 · **Language:** English (UK) · **Other reports:** [Code](Code.md) · [HTTP](HTTP.md) · [Vercel](Vercel.md) · [Audit](Audit.md)
 
 ---
 
@@ -56,6 +56,8 @@ In CrackLab, the agent ran in a **cloud session**, in an isolated container hold
 | SEO (metadata, sitemap, robots, sharing image) | | ✅ |
 | Automated tests (browser, languages, Docker) | | ✅ |
 | Play-testing and final approval | ✅ | |
+| Reverse engineering of the server in Ghidra and the list of the audit's 16 problems | ✅ | |
+| Reproducing, fixing and testing the 16 problems | Review | ✅ |
 | Merging the pull requests into `main` | ✅ | |
 | These reports | Request and review | ✅ |
 
@@ -145,6 +147,19 @@ These reports (in Portuguese and English), the screenshots in `assets/docs/` and
 | Languages | 16 (559 text keys each) |
 | Screenshots for the README and the reports | 30 (Portuguese and English) |
 
+### 4.6 Server audit
+
+The author analysed the server with Ghidra and listed 16 problems. The agent reproduced each one on the original code, fixed it, measured again and wrote the tests. The [audit report](Audit.md) holds the causes, the measurements and the limits that remain.
+
+| Commit | Date | Contribution |
+|---|---|---|
+| `6f4d89f` | 23/12/2026 | JSON and names always in valid UTF-8, history file rotation, strict port |
+| `3b8b68d` | 23/12/2026 | Passwords in any alphabet, common password list, a single Argon2id derivation, `getentropy` |
+| `8c69386` | 23/12/2026 | HTTP server with total deadlines, slots always returned and the password wiped from memory |
+| `445c00e` | 23/12/2026 | 4,096 slots, a match in use is never wiped, hashing outside the lock |
+| `1c63d1f` | 23/12/2026 | Impostor kept secret, screens that unlock and warn when an action fails |
+| `b021ed9` | 23/12/2026 | Out-of-bounds write in the DoS defender bot |
+
 ---
 
 ## 5. Technical decisions
@@ -195,6 +210,8 @@ These reports (in Portuguese and English), the screenshots in `assets/docs/` and
 ---
 
 ## 8. Problems found and fixed
+
+The audit's problems are in [their own report](Audit.md). These are the ones from the development of version 3.0:
 
 | Problem | Cause | Fix |
 |---|---|---|

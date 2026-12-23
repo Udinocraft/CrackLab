@@ -2,7 +2,7 @@
 
 > Como o servidor HTTP em C funciona, como usá-lo e como a API JSON está organizada.
 >
-> **Versão:** 3.0 · **Idioma:** Português (Brasil) · **Outros relatórios:** [Código](Codigo.md) · [Claude Code](Claude-Code.md) · [Vercel](Vercel.md)
+> **Versão:** 3.0 · **Idioma:** Português (Brasil) · **Outros relatórios:** [Código](Codigo.md) · [Claude Code](Claude-Code.md) · [Vercel](Vercel.md) · [Auditoria](Auditoria.md)
 
 ---
 
@@ -25,7 +25,7 @@
 
 ## 1. Visão geral
 
-O CrackLab tem um servidor **HTTP/1.1 mínimo escrito do zero em C**, em `CrackLab/Http.c` (342 linhas). Ele não usa nenhuma biblioteca de servidor web: só **sockets POSIX** e **pthreads**.
+O CrackLab tem um servidor **HTTP/1.1 mínimo escrito do zero em C**, em `CrackLab/Http.c` (424 linhas). Ele não usa nenhuma biblioteca de servidor web: só **sockets POSIX** e **pthreads**.
 
 | Característica | Escolha |
 |---|---|
@@ -59,10 +59,12 @@ sequenceDiagram
     C->>L: conecta (TCP)
     L->>L: accept()
     alt 64 conexões já ativas
-        L-->>C: 503 {"erro":"ocupado"}
+        L->>T: thread curta, só para avisar (até 32 ao mesmo tempo)
+        T-->>C: 503 {"erro":"ocupado"}
     else há vaga
         L->>T: pthread_create (detached, pilha de 512 KiB)
-        T->>T: lê o cabeçalho até "\r\n\r\n" (máx. 8 KiB, espera máx. 10 s)
+        Note over C,T: prazo de 10 s para o pedido inteiro chegar
+        T->>T: lê o cabeçalho até "\r\n\r\n" (máx. 8 KiB)
         T->>T: lê método, caminho e query string
         T->>T: lê Content-Length e o corpo (máx. 64 KiB)
         alt caminho começa com /api/
@@ -73,10 +75,14 @@ sequenceDiagram
         else GET de arquivo
             T->>T: valida o caminho e lê o arquivo de web/
         end
-        T-->>C: resposta + cabeçalhos de segurança
-        T->>T: close() e libera a vaga
+        T-->>C: resposta + cabeçalhos de segurança (até 30 s por parte)
+        T->>T: apaga o buffer do pedido, close() e libera a vaga
     end
 ```
+
+**Prazos.** Cada prazo vale para a etapa inteira e usa o relógio monotônico. Receber ou enviar mais um byte não o renova, então um cliente lento não segura uma vaga para sempre. Os sockets não bloqueiam: `poll()` espera até o fim do prazo, e envios parciais, `EINTR` e `send()` que devolve 0 são tratados em `enviar_tudo`.
+
+**Vagas.** Todo fim de conexão passa por `encerrar()`, que fecha o socket e devolve a vaga, também quando falta memória ou a thread não pode ser criada. Sem descritores livres, o laço principal espera 100 ms e tenta de novo.
 
 Estruturas trocadas entre o servidor e a API (`Http.h`):
 
@@ -107,11 +113,13 @@ typedef struct {
 | Tamanho do corpo | 64 KiB | `HTTP_MAX_CORPO` | `413 {"erro":"corpo_grande"}` |
 | Tamanho de arquivo estático | 8 MiB | `MAX_ARQUIVO` | `404` |
 | Conexões simultâneas | 64 | `MAX_CONEXOES` | `503 {"erro":"ocupado"}` |
+| Avisos de 503 ao mesmo tempo | 32 | `MAX_RECUSAS` | O aviso vai sem esperar o cliente terminar de enviar, e pode se perder |
 | Fila do `listen()` | 32 | — | O sistema recusa novas conexões |
-| Espera por dados | 10 s | `SO_RCVTIMEO` | A conexão é fechada |
+| Receber o pedido inteiro | 10 s | `PRAZO_PEDIDO` | `408 {"erro":"tempo"}` e a conexão é fechada |
+| Enviar cada parte da resposta (cabeçalho, corpo) | 30 s | `PRAZO_ENVIO` | A conexão é fechada |
 | Pilha de cada thread | 512 KiB | `pthread_attr_setstacksize` | — |
 | Tamanho do caminho | 255 caracteres | `Requisicao.caminho` | `404 {"erro":"caminho"}` |
-| Sessões de partida | 512 | `MAX_SESSOES` (`Api.c`) | A sessão usada há mais tempo é reaproveitada |
+| Partidas abertas | 4.096 | `MAX_SESSOES` (`Api.c`) | Sai a mais antiga entre as acabadas ou as paradas há mais de 5 minutos. Se todas estiverem em uso: `503 {"erro":"lotado"}` |
 | Expiração de sessão | 1 hora sem uso | `SESSAO_EXPIRA_S` (`Api.c`) | `404 {"erro":"sessao"}` |
 
 ---
@@ -184,7 +192,7 @@ O modo depende do endereço passado em `--host`.
 | Como ativar | Padrão (`--host 127.0.0.1`) | `--host 0.0.0.0` (usado no Docker / Render) |
 | Quem acessa | Só o próprio computador | Qualquer pessoa na internet |
 | Conferência do cabeçalho `Host` | ✅ Só `127.0.0.1:porta` ou `localhost:porta` | ❌ Desligada (o domínio vem do proxy da Vercel / Render) |
-| Histórico em disco | ✅ `cracklab_historico.txt` | ❌ Nada é gravado em disco |
+| Histórico em disco | ✅ `cracklab_historico.txt`, com troca de arquivo a cada 1 MiB | ❌ Nada é gravado em disco |
 | Placar mostrado | No navegador | No navegador |
 | Porta | `--porta` ou `PORT` (padrão 8080) | `PORT` definida pela hospedagem |
 
@@ -211,10 +219,13 @@ Abra no navegador:  http://0.0.0.0:10000
 | **DNS rebinding** (um site malicioso aponta o próprio domínio para `127.0.0.1` e chama a API local) | No modo local, só aceita `Host: 127.0.0.1:porta` ou `localhost:porta` → `403 {"erro":"host"}` | `host_permitido` |
 | **CSRF** (outro site faz o navegador enviar POST para a API) | Todo POST precisa de `Content-Type: application/json`. Esse tipo obriga o navegador a fazer uma consulta prévia (*preflight* CORS), que este servidor nunca aprova → `415 {"erro":"content_type"}` | `atender` |
 | ***Path traversal*** | `caminho_seguro` (seção 5) | `servir_arquivo` |
-| **Esgotar memória ou threads** | Limites de cabeçalho, corpo, conexões, sessões e tempo de espera (seção 3) | `atender`, `http_servir` |
+| **Esgotar memória ou threads** | Limites de cabeçalho, corpo, conexões e partidas (seção 3) | `atender`, `http_servir` |
+| **Clientes lentos** (*slowloris*: mandam ou leem um byte de cada vez para prender as conexões) | Prazo total de 10 s para receber e de 30 s para enviar cada parte (seção 2) | `receber`, `enviar_tudo` |
+| **Tomar a vaga de outro jogador** | Uma partida em andamento, usada nos últimos 5 minutos, nunca é apagada | `sessao_nova` |
 | **Trapaça na partida** | Segredos ficam no servidor; prazos medidos com relógio monotônico no servidor; jogada atrasada conta como tempo esgotado | `Api.c` |
-| **Adivinhar a sessão de outro jogador** | Id de 128 bits de `/dev/urandom` | `sessao_nova` |
-| **Senhas na memória** | `hash_apagar` sobrescreve senhas e sessões descartadas | `Hash.c`, `Api.c` |
+| **Descobrir o impostor pela aba Rede** | Falas em código neutro e opções identificadas só pela posição na tela | `json_fala` |
+| **Adivinhar a sessão de outro jogador** | Id de 128 bits de `getentropy()`. Sem o gerador seguro, a partida é recusada | `sessao_nova` |
+| **Senhas na memória** | `hash_apagar` sobrescreve o buffer de cada pedido, as cópias da senha e as sessões descartadas | `Http.c`, `Api.c`, `ForcaBruta.c` |
 | **Conexão interrompida** | `MSG_NOSIGNAL` e `SIGPIPE` ignorado: o servidor não cai se o cliente fechar no meio | `enviar_tudo`, `http_servir` |
 | **XSS** | A CSP só permite scripts do próprio site; a interface cria elementos com `textContent`, sem `innerHTML` com dados | `Http.c`, `ui.js` |
 
@@ -224,10 +235,10 @@ Abra no navegador:  http://0.0.0.0:10000
 
 | Opção | Efeito | Padrão |
 |---|---|---|
-| `--porta N` | Porta de escuta | `8080` (ou a variável `PORT`) |
+| `--porta N` | Porta de escuta, de 1 a 65535. Só dígitos: `80abc`, `+80` e ` 80` são recusados | `8080` (ou a variável `PORT`) |
 | `--web PASTA` | Pasta com `index.html` | Procura em `web`, `CrackLab/web`, `../web`… |
 | `--host ENDEREÇO` | Endereço de escuta (`0.0.0.0` liga o modo público) | `127.0.0.1` |
-| variável `PORT` | Porta, se `--porta` não for usada | — |
+| variável `PORT` | Porta, se `--porta` não for usada. Segue a mesma regra | — |
 
 ```bash
 ./build/cracklab
@@ -283,6 +294,8 @@ Todas as respostas são JSON. Pedidos `POST` precisam de `Content-Type: applicat
 
 ### 10.5 Engenharia social
 
+Cada fala vem como código (`se.c.7600bde7`), e o texto está nos arquivos de idioma com esse mesmo código ([relatório do código](Codigo.md#54-engenharia-social)). `slot` é a posição da opção na tela, de 0 a 2.
+
 | Método | Rota | Corpo / parâmetros | O que faz |
 |---|---|---|---|
 | `POST` | `/api/se/vitima/iniciar` | `usuario`, `dificuldade` | Contatos, verificações e vidas |
@@ -317,12 +330,14 @@ Os erros sempre vêm no formato `{"erro":"codigo"}`.
 | 404 | `sessao` | Sessão inexistente, expirada ou já encerrada |
 | 404 | `caminho` | Caminho longo demais |
 | 405 | `metodo` | Método diferente de GET/POST na API |
+| 408 | `tempo` | O pedido não chegou inteiro em 10 s |
 | 409 | `ja_enviada`, `ja_jogado` | Ação repetida numa partida que só aceita uma |
-| 409 | `invalido`, `sem_verificacao` | Ação não permitida no estado atual da partida |
+| 409 | `invalido`, `sem_verificacao` | Ação não permitida no estado atual da partida, ou `slot` fora de 0 a 2 |
 | 413 | `cabecalho_grande`, `corpo_grande` | Limites da seção 3 |
 | 415 | `content_type` | POST sem `Content-Type: application/json` |
-| 500 | `sem_resposta` | Falha interna ao montar a resposta |
+| 500 | `sem_resposta` | Falha interna: faltou memória ou o gerador de números aleatórios não respondeu |
 | 503 | `ocupado` | 64 conexões já ativas |
+| 503 | `lotado` | 4.096 partidas abertas, todas usadas há menos de 5 minutos |
 
 ---
 

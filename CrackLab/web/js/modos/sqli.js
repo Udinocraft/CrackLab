@@ -96,7 +96,10 @@ async function vitima(ctx) {
     ocupado = true;
     relogio.parar();
     botao.disabled = true;
-    const r = await api.post('/api/sqli/vitima/rodada', { sessao: s.sessao, comprar: [...selecionadas] });
+    const r = await api.post('/api/sqli/vitima/rodada', { sessao: s.sessao, comprar: [...selecionadas] }).catch((e) => {
+      ocupado = botao.disabled = false;
+      throw e;
+    });
     selecionadas.clear();
     const vazio = registro.querySelector('.vazio-registro');
     if (vazio) vazio.remove();
@@ -191,7 +194,9 @@ async function invasor(ctx) {
     if (ocupado) return;
     ocupado = true;
     relogio.parar();
-    const r = await api.post('/api/sqli/invasor/acao', { sessao: s.sessao, tecnica: acabouTempo ? 0 : tecnica, tempoEsgotado: acabouTempo });
+    const r = await api.post('/api/sqli/invasor/acao', {
+      sessao: s.sessao, tecnica: acabouTempo ? 0 : tecnica, tempoEsgotado: acabouTempo,
+    }).catch((e) => { ocupado = false; throw e; });
     tentativas = r.tentativas;
     reveladas = new Set(r.reveladas);
     if (tecnica !== null && tecnica >= 0 && !acabouTempo) testadas.add(tecnica);

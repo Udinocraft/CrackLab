@@ -12,9 +12,9 @@
  * O jogo nao executa nenhum ataque de verdade. Ele:
  *   1. mede nesta maquina quantos hashes Argon2id (parametros
  *      do jogo) e SHA-256 por segundo ela calcula;
- *   2. analisa a senha: tamanho, variedade de caracteres e
- *      padroes fracos (repeticao, sequencias, linhas do teclado)
- *      -> quantidade efetiva de combinacoes;
+ *   2. analisa a senha: tamanho, variedade de caracteres, padroes
+ *      fracos (repeticao, sequencias, linhas do teclado) e uma
+ *      lista de senhas comuns -> quantidade efetiva de combinacoes;
  *   3. estima quanto tempo um atacante simulado, com o poder de
  *      calculo definido pela dificuldade, levaria para percorrer
  *      essas combinacoes. Se couber na "janela de ataque" (30 dias
@@ -38,13 +38,14 @@
 #define PD_SEQUENCIA 2   /* "abcd", "1234", "9876" */
 #define PD_TECLADO   4   /* "qwerty", "asdf", "zxcv" */
 #define PD_SO_DIGITO 8   /* so numeros */
+#define PD_COMUM     16  /* esta na lista de senhas mais usadas, talvez enfeitada: "P@ssw0rd2024!" */
 
 extern const char CHARSET[];
 
 typedef struct {
-    int comprimento;
+    int comprimento;          /* em caracteres, de qualquer alfabeto */
     int classes;              /* bits CL_* */
-    int tamanhoAlfabeto;      /* 26/52/62/94... conforme as classes */
+    int tamanhoAlfabeto;      /* 26/52/62/95... conforme as classes, mais os alfabetos grandes */
     int padroes;              /* bits PD_* */
     double log10Combinacoes;  /* combinacoes efetivas (log10) */
     double bitsEntropia;      /* log2 das combinacoes efetivas */

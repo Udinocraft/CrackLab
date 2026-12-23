@@ -227,11 +227,21 @@ gcc -std=c11 -O2 -pthread -ICrackLab/third_party/argon2/include -ICrackLab/third
 
 | Opção | Efeito |
 |---|---|
-| `--porta N` | Usa outra porta (padrão: 8080) |
+| `--porta N` | Usa outra porta, de 1 a 65535 (padrão: 8080) |
 | `--web PASTA` | Indica onde está a pasta `web/`, se o programa não a encontrar sozinho |
 | `--host ENDEREÇO` | Endereço de escuta (padrão: `127.0.0.1`, só este computador) |
 
-O placar, as últimas partidas, o nome do jogador, o idioma e a dificuldade ficam guardados no navegador. Rodando no próprio computador, o servidor também grava um histórico em `cracklab_historico.txt`, na pasta onde o programa foi executado.
+O placar, as últimas partidas, o nome do jogador, o idioma e a dificuldade ficam guardados no navegador. Rodando no próprio computador, o servidor também grava um histórico em `cracklab_historico.txt`, na pasta onde o programa foi executado. Ao chegar a 1 MiB, esse arquivo vira `cracklab_historico.1.txt` e outro começa.
+
+### Testando
+
+Com o servidor compilado em `build/`:
+
+```bash
+python3 -m unittest discover -s CrackLab/tests
+```
+
+São 54 testes das regras, da API, do servidor HTTP e dos textos, sem nada para instalar além do Python 3. O que cada arquivo confere está no [relatório do código](Documentation/Portuguese-BR/Codigo.md#91-testes-automáticos).
 
 ### Publicando na internet (Vercel + Render)
 
@@ -274,8 +284,8 @@ O navegador só mostra as telas. Toda a lógica (senhas, hashes, sorteios, quem 
 CrackLab/
 ├── assets/                 Logos e capturas de tela (README e relatórios em assets/docs/)
 ├── Documentation/          Relatórios técnicos em Markdown
-│   ├── Portuguese-BR/      Claude-Code.md, Codigo.md, HTTP.md, Vercel.md
-│   └── English-UK/         Claude-Code.md, Code.md, HTTP.md, Vercel.md
+│   ├── Portuguese-BR/      Auditoria.md, Claude-Code.md, Codigo.md, HTTP.md, Vercel.md
+│   └── English-UK/         Audit.md, Claude-Code.md, Code.md, HTTP.md, Vercel.md
 ├── Dockerfile              Imagem do servidor para hospedagem
 ├── render.yaml             Blueprint do Render (servidor em C via Docker)
 └── CrackLab/
@@ -284,6 +294,7 @@ CrackLab/
     ├── Http.c / .h         Servidor HTTP: sockets, threads, arquivos estáticos
     ├── Api.c / .h          Rotas /api/... e sessões das partidas
     ├── Json.c / .h         Leitura e escrita de JSON
+    ├── Utf8.c / .h         Caracteres Unicode em UTF-8
     ├── Config.c / .h       Dificuldades e tempos
     ├── Placar.c / .h       Histórico local (cracklab_historico.txt)
     ├── Hash.c / .h         Argon2id (e SHA-256 para comparação)
@@ -294,6 +305,7 @@ CrackLab/
     ├── DosSim.c / .h       Modelo de carga e capacidade do DoS
     ├── EngSocial.c / .h    Conversas, impostor, disfarces e suspeita
     ├── AdminSim.c / .h     Modo Administrador: orçamento, compras e os ataques bot x bot
+    ├── tests/              Testes em Python e em C
     ├── third_party/argon2/ Implementação de referência do Argon2 (CC0 / Apache 2.0)
     └── web/
         ├── index.html
@@ -333,7 +345,7 @@ O CrackLab guarda as senhas com **Argon2id**, vencedor da Password Hashing Compe
 O jogo **não** testa combinações de verdade. Ele:
 
 1. Mede quanto tempo este computador leva para calcular um Argon2id (e um SHA-256).
-2. Calcula o espaço de busca da senha (tamanho do alfabeto elevado ao comprimento), descontando padrões fracos como sequências, repetições e teclado.
+2. Calcula o espaço de busca da senha (tamanho do alfabeto elevado ao comprimento), descontando padrões fracos como sequências, repetições, linhas do teclado e senhas comuns (`P@ssw0rd`, `Senha123`). A conta é por caractere, então vale também para senhas em russo, japonês, árabe e outros alfabetos.
 3. Supõe um atacante com muitas máquinas e estima quanto tempo ele levaria.
 4. Compara o resultado com uma janela de ataque de 30 dias simulados.
 
@@ -349,7 +361,13 @@ Mesmo sendo local, o servidor foi escrito com cuidado:
 - Serve só arquivos da pasta `web/` e recusa caminhos com `..`, `//` ou arquivos ocultos.
 - Envia `Content-Security-Policy` e outros cabeçalhos de segurança.
 - A interface monta o texto com `textContent`, sem injetar HTML.
-- Limita o tamanho das requisições, o número de conexões simultâneas e o de partidas abertas.
+- Limita o tamanho das requisições, as conexões simultâneas (64) e as partidas abertas (4.096). Uma partida em uso nunca é apagada para dar lugar a outra.
+- Dá prazos totais para receber (10 s) e enviar (30 s): um cliente lento não prende a conexão.
+- Não diz ao navegador, antes da hora, quem é o impostor, qual é a senha do bot nem quais são as defesas escondidas.
+- Apaga da memória a senha digitada assim que ela é usada.
+- Sorteia salts e ids só com o gerador seguro do sistema. Se ele falhar, recusa a partida.
+
+Essas proteções foram revistas numa auditoria com 16 problemas reproduzidos, corrigidos e medidos de novo: veja o [relatório da auditoria](Documentation/Portuguese-BR/Auditoria.md).
 
 ## 🐉 Inspiração: THC-Hydra
 
@@ -399,7 +417,6 @@ O objetivo do CrackLab não é substituir ferramentas profissionais, mas oferece
 
 ## 🚀 Próximas atualizações
 
-- [ ] Testes automatizados para as simulações e para a API.
 - [ ] Mais conversas e disfarces na engenharia social.
 - [ ] Modo de dois jogadores (Vítima contra Invasor).
 - [ ] Suporte nativo ao Windows (hoje, via WSL).
@@ -419,7 +436,7 @@ Esses itens são possibilidades, não funcionalidades já disponíveis.
 
 ## 📚 Documentação técnica
 
-Além deste README, a versão 3.0 tem quatro relatórios técnicos, com tabelas, diagramas e capturas de tela, em dois idiomas:
+Além deste README, a versão 3.0 tem cinco relatórios técnicos, com tabelas, diagramas e capturas de tela, em dois idiomas:
 
 | Relatório | Assunto | 🇧🇷 Português Brasileiro | 🇬🇧 Inglês Britânico |
 |---|---|---|---|
@@ -427,6 +444,7 @@ Além deste README, a versão 3.0 tem quatro relatórios técnicos, com tabelas,
 | HTTP | O servidor HTTP em C, segurança e a referência completa da API | [`HTTP.md`](Documentation/Portuguese-BR/HTTP.md) | [`HTTP.md`](Documentation/English-UK/HTTP.md) |
 | Vercel | Publicação: Vercel, Render, Docker e Google | [`Vercel.md`](Documentation/Portuguese-BR/Vercel.md) | [`Vercel.md`](Documentation/English-UK/Vercel.md) |
 | Claude Code | A contribuição do agente de IA no projeto | [`Claude-Code.md`](Documentation/Portuguese-BR/Claude-Code.md) | [`Claude-Code.md`](Documentation/English-UK/Claude-Code.md) |
+| Auditoria | 16 problemas do servidor: causa, correção, medidas antes e depois, testes e limites | [`Auditoria.md`](Documentation/Portuguese-BR/Auditoria.md) | [`Audit.md`](Documentation/English-UK/Audit.md) |
 
 ## 🤖 Inteligência Artificial
 
@@ -627,11 +645,21 @@ gcc -std=c11 -O2 -pthread -ICrackLab/third_party/argon2/include -ICrackLab/third
 
 | Option | Effect |
 |---|---|
-| `--porta N` | Uses another port (default: 8080) |
+| `--porta N` | Uses another port, from 1 to 65535 (default: 8080) |
 | `--web FOLDER` | Points to the `web/` folder if the program cannot find it by itself |
 | `--host ADDRESS` | Listening address (default: `127.0.0.1`, this computer only) |
 
-The scoreboard, recent matches, player name, language and difficulty are kept in the browser. When it runs on your own computer, the server also writes a history file, `cracklab_historico.txt`, in the folder the program runs from.
+The scoreboard, recent matches, player name, language and difficulty are kept in the browser. When it runs on your own computer, the server also writes a history file, `cracklab_historico.txt`, in the folder the program runs from. When it reaches 1 MiB, it becomes `cracklab_historico.1.txt` and a new one starts.
+
+### Testing
+
+With the server built in `build/`:
+
+```bash
+python3 -m unittest discover -s CrackLab/tests
+```
+
+There are 54 tests covering the rules, the API, the HTTP server and the texts, with nothing to install besides Python 3. The [code report](Documentation/English-UK/Code.md#91-automated-tests) says what each file checks.
 
 ### Publishing online (Vercel + Render)
 
@@ -686,7 +714,7 @@ CrackLab stores passwords with **Argon2id**, winner of the Password Hashing Comp
 The game does **not** test real combinations. It:
 
 1. Measures how long this computer takes to compute one Argon2id hash (and one SHA-256).
-2. Works out the password's search space (alphabet size to the power of the length), discounting weak patterns such as sequences, repeats and keyboard rows.
+2. Works out the password's search space (alphabet size to the power of the length), discounting weak patterns such as sequences, repeats, keyboard rows and common passwords (`P@ssw0rd`, `Senha123`). It counts characters, so it also works for passwords in Russian, Japanese, Arabic and other alphabets.
 3. Assumes an attacker with many machines and estimates how long they would need.
 4. Compares the result with a simulated 30-day attack window.
 
@@ -702,7 +730,13 @@ Even though it runs locally, the server was written with care:
 - Serves only files from the `web/` folder and refuses paths with `..`, `//` or hidden files.
 - Sends `Content-Security-Policy` and other security headers.
 - The interface builds text with `textContent`, never by injecting HTML.
-- Limits request size, simultaneous connections and open matches.
+- Limits request size, simultaneous connections (64) and open matches (4,096). A match in use is never wiped to make room for another.
+- Sets total deadlines for receiving (10 s) and sending (30 s): a slow client cannot hold a connection.
+- Does not tell the browser, ahead of time, who the impostor is, what the bot's password is or which defences are hidden.
+- Wipes the typed password from memory as soon as it has been used.
+- Draws salts and ids only from the system's secure generator. If it fails, the match is refused.
+
+These protections were reviewed in an audit with 16 problems reproduced, fixed and measured again: see the [audit report](Documentation/English-UK/Audit.md).
 
 ## 🐉 Inspiration: THC-Hydra
 
@@ -739,7 +773,6 @@ Screenshots of the terminal version are in the Portuguese section above.
 
 ## 🚀 Future updates
 
-- [ ] Automated tests for the simulations and the API.
 - [ ] More conversations and disguises in social engineering.
 - [ ] Two-player mode (Victim against Invader).
 - [ ] Native Windows support (today, through WSL).
@@ -759,7 +792,7 @@ These items are possibilities, not features available today.
 
 ## 📚 Technical documentation
 
-Besides this README, version 3.0 has four technical reports, with tables, diagrams and screenshots, in two languages:
+Besides this README, version 3.0 has five technical reports, with tables, diagrams and screenshots, in two languages:
 
 | Report | Subject | 🇬🇧 British English | 🇧🇷 Brazilian Portuguese |
 |---|---|---|---|
@@ -767,6 +800,7 @@ Besides this README, version 3.0 has four technical reports, with tables, diagra
 | HTTP | The C HTTP server, security and the full API reference | [`HTTP.md`](Documentation/English-UK/HTTP.md) | [`HTTP.md`](Documentation/Portuguese-BR/HTTP.md) |
 | Vercel | Deployment: Vercel, Render, Docker and Google | [`Vercel.md`](Documentation/English-UK/Vercel.md) | [`Vercel.md`](Documentation/Portuguese-BR/Vercel.md) |
 | Claude Code | The AI agent's contribution to the project | [`Claude-Code.md`](Documentation/English-UK/Claude-Code.md) | [`Claude-Code.md`](Documentation/Portuguese-BR/Claude-Code.md) |
+| Audit | 16 server problems: cause, fix, measurements before and after, tests and limits | [`Audit.md`](Documentation/English-UK/Audit.md) | [`Auditoria.md`](Documentation/Portuguese-BR/Auditoria.md) |
 
 ## 🤖 Artificial Intelligence
 

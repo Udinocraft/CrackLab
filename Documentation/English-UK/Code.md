@@ -2,7 +2,7 @@
 
 > Technical documentation of the CrackLab source code: the C back end, the web interface (HTML, CSS and JavaScript), the protocol between them, building and testing.
 >
-> **Version:** 3.0 · **Language:** English (UK) · **Other reports:** [Claude Code](Claude-Code.md) · [HTTP](HTTP.md) · [Vercel](Vercel.md)
+> **Version:** 3.0 · **Language:** English (UK) · **Other reports:** [Claude Code](Claude-Code.md) · [HTTP](HTTP.md) · [Vercel](Vercel.md) · [Audit](Audit.md)
 
 ---
 
@@ -31,11 +31,11 @@ Version 3.0 replaced the terminal interface of versions 1.x and 2.x with a **web
 |---|---|
 | Back-end language | C11 (POSIX: sockets and pthreads) |
 | Front-end language | HTML5, CSS3 and JavaScript (ES modules, no framework and no build step) |
-| Own C code | 4,236 lines in 27 files (`.c` and `.h`) |
-| JavaScript | 2,630 lines in 11 modules |
+| Own C code | 4,648 lines in 29 files (`.c` and `.h`) |
+| JavaScript | 2,683 lines in 11 modules |
 | CSS | 499 lines |
 | Third-party library | Argon2 reference implementation (CC0 / Apache 2.0), in `third_party/argon2/` |
-| Languages | 16, with 814 text keys per full language |
+| Languages | 16, with 817 text keys per full language |
 | Run-time dependencies | None besides libc and pthreads |
 
 <p align="center"><img src="../../assets/docs/en-GB/inicio.png" alt="CrackLab home screen with the choice between Victim and Invader" width="800"></p>
@@ -63,7 +63,7 @@ flowchart LR
         API["Api.c<br/>/api/... routes and sessions"]
         SIM["ForcaBruta.c · SqlSim.c<br/>DosSim.c · EngSocial.c"]
         HASH["Hash.c (Argon2id)<br/>Sha256.c (comparison)"]
-        AUX["Json.c · Config.c<br/>Aleatorio.c · Placar.c"]
+        AUX["Json.c · Utf8.c · Config.c<br/>Aleatorio.c · Placar.c"]
         HTTP --> API --> SIM --> HASH
         API --> AUX
     end
@@ -77,7 +77,7 @@ flowchart LR
 |---|---|
 | **The server is the source of truth** | The front end sends choices (defence ids, techniques, options) and receives results. It never decides who won. |
 | **Secrets stay on the server** | `FbInvasor.senha`, `SqlInvasor.defesas` and `SeVitima.impostor` only go into the JSON once `fim` (end) is true. |
-| **Text lives in the browser** | The C code returns **keys** (e.g. `se.v.imp.irmao.1.o`) and numbers; the interface translates them into the chosen language. |
+| **Text lives in the browser** | The C code returns **keys** (e.g. `sq.t.3`) and numbers; the interface translates them into the chosen language. Social engineering lines travel as neutral codes ([section 5.4](#54-social-engineering)). |
 | **Everything is a simulation** | Brute force is a mathematical estimate; SQL injection is a table of techniques × defences; DoS is a load × capacity model; social engineering is a conversation script. |
 | **No heavy dependencies** | The HTTP server, the JSON code and SHA-256 were written from scratch. Only Argon2 comes from a reference library. |
 
@@ -102,17 +102,18 @@ CrackLab/                       (repository root)
     ├── Http.c / .h             HTTP/1.1 server
     ├── Api.c / .h              /api/... routes and match sessions
     ├── Json.c / .h             Writing and reading JSON
+    ├── Utf8.c / .h             Reading and writing Unicode characters in UTF-8
     ├── Config.c / .h           Difficulty levels and timings
     ├── Placar.c / .h           Local history (cracklab_historico.txt)
     ├── Hash.c / .h             Argon2id
     ├── Sha256.c / .h           SHA-256 (comparison only)
-    ├── Aleatorio.c / .h        Random numbers from /dev/urandom
+    ├── Aleatorio.c / .h        Random numbers from the system (getentropy)
     ├── ForcaBruta.c / .h       Password analysis and attack simulation
     ├── SqlSim.c / .h           SQL injection: techniques × defences
     ├── DosSim.c / .h           DoS: load × capacity model
     ├── EngSocial.c / .h        Social engineering: chats, impostor and suspicion
     ├── AdminSim.c / .h         Administrator side: budget, purchases and bot-versus-bot attacks
-    ├── tests/                  API tests in Python (unittest, no dependencies)
+    ├── tests/                  Tests in Python (unittest) and in C, no dependencies
     ├── third_party/argon2/     Argon2 (reference) + BLAKE2b
     └── web/
         ├── index.html          Single page (includes SEO metadata)
@@ -134,20 +135,21 @@ CrackLab/                       (repository root)
 
 | File | Lines (.c) | Responsibility | Main functions |
 |---|---:|---|---|
-| `Servidor.c` | 96 | Entry point. Reads `--porta`, `--web`, `--host` and the `PORT` variable, measures Argon2id speed and starts the server. | `main`, `achar_pasta_web` |
-| `Http.c` | 342 | HTTP/1.1 server: accepts connections, reads the request, serves files from `web/` and hands `/api/...` to the API. Details in the [HTTP report](HTTP.md). | `http_servir`, `atender`, `servir_arquivo`, `caminho_seguro`, `host_permitido` |
-| `Api.c` | 1171 | API router, session table, deadlines and response serialisation. | `api_tratar`, `sessao_nova`, `sessao_achar`, `escrever_fim`, `rota_*` |
-| `Json.c` | 238 | Writes JSON into a self-growing buffer and reads fields from the root object. | `json_abre_obj`, `json_str`, `json_ler_str`, `json_ler_arr_int` |
+| `Servidor.c` | 116 | Entry point. Reads `--porta`, `--web`, `--host` and the `PORT` variable, checks the random number generator, measures Argon2id speed and starts the server. | `main`, `ler_porta`, `achar_pasta_web` |
+| `Http.c` | 424 | HTTP/1.1 server: accepts connections, reads the request within a deadline, serves files from `web/` and hands `/api/...` to the API. Details in the [HTTP report](HTTP.md). | `http_servir`, `atender`, `receber`, `enviar_tudo`, `servir_arquivo`, `caminho_seguro`, `host_permitido` |
+| `Api.c` | 1244 | API router, session table, deadlines and response serialisation. | `api_tratar`, `sessao_nova`, `sessao_achar`, `escrever_fim`, `rota_*` |
+| `Json.c` | 254 | Writes JSON into a self-growing buffer and reads fields from the root object. Long texts are cut between characters. | `json_abre_obj`, `json_str`, `json_ler_str`, `json_ler_arr_int` |
+| `Utf8.c` | 33 | Reads and writes one Unicode character in UTF-8; anything invalid becomes `U+FFFD`. | `utf8_ler`, `utf8_escrever` |
 | `Config.c` | 33 | Difficulty table. | `config_tempo_de`, `config_validar`, `config_mostrar_indicador_forca` |
-| `Hash.c` | 41 | Argon2id with a random salt and constant-time comparison. | `hash_criar`, `hash_verificar`, `hash_apagar` |
+| `Hash.c` | 37 | Argon2id with a random salt and constant-time comparison. | `hash_criar`, `hash_verificar`, `hash_apagar` |
 | `Sha256.c` | 136 | SHA-256 (FIPS 180-4) written from scratch, used only to measure the speed of a "fast" hash. | `sha256` |
-| `Aleatorio.c` | 39 | Random bytes and integers read from `/dev/urandom` (thread-safe). | `aleatorio_bytes`, `aleatorio_int`, `aleatorio_real` |
-| `ForcaBruta.c` | 344 | Password analysis, speed measurement and attack simulation. | `fb_analisar`, `fb_simular`, `fb_avaliar_plano`, `fb_gerar_senha_bot` |
+| `Aleatorio.c` | 31 | Random bytes and integers from the system's secure generator (`getentropy`). If it fails, nothing insecure takes its place. | `aleatorio_bytes`, `aleatorio_int`, `aleatorio_real` |
+| `ForcaBruta.c` | 493 | Password analysis in any alphabet, common password list, speed measurement and attack simulation. | `fb_analisar`, `fb_simular`, `fb_avaliar_plano`, `fb_gerar_senha_bot` |
 | `SqlSim.c` | 179 | SQL injection strategy game. | `sq_vitima_rodada`, `sq_invasor_agir`, `sq_bloqueia` |
 | `DosSim.c` | 216 | Simulation of load waves. | `ds_vitima_onda`, `ds_invasor_onda`, `ds_rodar_onda`, `ds_distribuir_ataque`, `ds_vetor_mais_aberto` |
 | `EngSocial.c` | 193 | Chat rules, impostor, checks and suspicion. | `se_vitima_responder`, `se_vitima_denunciar`, `se_invasor_responder` |
 | `AdminSim.c` | 306 | Administrator side: how well each language fits each site, budget, defence purchases and the bot's attacks, reusing the other modules' rules. | `ad_jogar`, `ad_config_valida`, `ad_adequacao`, `ad_traco`, `ad_custo` |
-| `Placar.c` | 35 | Appends one line per match to `cracklab_historico.txt` (local mode only). | `placar_registrar` |
+| `Placar.c` | 45 | Appends one line per match to `cracklab_historico.txt` and switches files every 1 MiB (local mode only). | `placar_registrar` |
 
 ### 4.2 Start-up
 
@@ -161,6 +163,7 @@ sequenceDiagram
     OS->>M: ./cracklab [--host] [--porta] [--web]
     M->>M: reads PORT (environment variable) and arguments
     M->>M: looks for the web/ folder (index.html)
+    M->>M: checks the random number generator (without it, does not start)
     M->>FB: fb_medir_taxas()
     FB-->>M: Argon2id/s and SHA-256/s on this machine
     M->>A: api_iniciar(saveHistory = host is 127.0.0.1)
@@ -182,7 +185,7 @@ typedef struct {
     Dificuldade dif;         /* chosen by the player for this match */
     double ultimoUso;
     double prazo;            /* end of the current decision (monotonic clock) */
-    char usuario[64];
+    char usuario[TAM_USUARIO];  /* 128 bytes: 40 letters of any alphabet */
     int registrada;
     unsigned int semente2fa;
     union { FbVitima fbv; FbInvasor fbi; SqlVitima sqv; SqlInvasor sqi;
@@ -192,11 +195,12 @@ typedef struct {
 
 | Parameter | Value | Where |
 |---|---|---|
-| Maximum concurrent sessions | 512 | `MAX_SESSOES` in `Api.c` |
+| Maximum concurrent sessions | 4,096 | `MAX_SESSOES` in `Api.c` |
 | Expiry after inactivity | 3,600 s (1 hour) | `SESSAO_EXPIRA_S` |
-| Table full | The least recently used session is reused | `sessao_nova` |
-| Session id | 16 bytes from `/dev/urandom` → 32 hexadecimal characters | `sessao_nova` |
-| Concurrency | A single `pthread_mutex_t` guards the whole table | `g_trava` |
+| Table full | The oldest finished match goes or, if there is none, the oldest one idle for over 5 minutes | `sessao_nova`, `SESSAO_EM_USO_S` |
+| All in use | Nobody loses a match: the newcomer gets `503 {"erro":"lotado"}` | `sessao_nova` |
+| Session id | 16 bytes from `getentropy()` → 32 hexadecimal characters | `sessao_nova` |
+| Concurrency | A single `pthread_mutex_t` guards the whole table. Argon2id and the Administrator match are computed with it open | `g_trava` |
 | Deadline for each decision | `now() + difficulty time + 1.5 s grace` | `definir_prazo`, `FOLGA_PRAZO` |
 | Clean-up | When a slot is reused, the whole structure is wiped with `hash_apagar` | `sessao_nova` |
 
@@ -241,8 +245,9 @@ The game uses lighter parameters so that a match lasts seconds, but the result s
 
 Other safeguards in `Hash.c`:
 
+- `hash_criar` runs **one** derivation and takes both formats from it: the bytes and the `$argon2id$…` text. Without a secure salt it returns an error, and the match does not start.
 - `hash_verificar` compares the result in **constant time**, so it does not reveal how many bytes matched.
-- `hash_apagar` overwrites passwords in memory in a way the compiler cannot optimise away.
+- `hash_apagar` overwrites passwords in memory in a way the compiler cannot optimise away. The server wipes the buffer of every request it receives and every copy of the typed password.
 
 ### 4.6 End of match and scoreboard
 
@@ -289,6 +294,8 @@ v3|1797031937|1|1|3|0|0|0.0000|-
 └─ format version
 ```
 
+When the file reaches 1 MiB (about 20 thousand matches), it becomes `cracklab_historico.1.txt`, replacing the previous one, and a new one starts empty. The two together stay at around 2 MiB at most.
+
 On the Administrator side the line uses side 2, the first chosen attack, difficulty -1, "player won" = the bet was right (-1 with no bet) and, as points, the budget the victim spent.
 
 ---
@@ -312,12 +319,14 @@ On the Administrator side the line uses side 2, the first chosen attack, difficu
 </tr>
 </table>
 
-**Password analysis (`fb_analisar`):**
+**Password analysis (`fb_analisar`).** It counts Unicode characters, not bytes: a Russian letter takes 2 bytes, a Japanese one 3 and an emoji 4, and each counts as one character.
 
 | Step | What it does |
 |---|---|
-| Classes | Detects lowercase (26), uppercase (26), digits (10) and symbols (33). The alphabet is the sum of the classes present. |
-| Weak patterns | Repetition (`aaaa`), sequences (`abcd`, `1234`, `9876`), keyboard rows (`qwerty`, `asdf`), digits only. Each pattern reduces the effective combinations. |
+| Classes | Detects lowercase (26), uppercase (26), digits (10) and symbols (33), in the Latin and Cyrillic alphabets. Accented letters and letters from alphabets without capitals, such as Arabic, count as symbols. The alphabet is the sum of the classes present. |
+| Large alphabets | Added to the alphabet: hiragana and katakana (83 each), ideograms (2,000), Korean syllables (2,000) and emojis (1,000). These are the characters in common use, which an attack would try first. |
+| Weak patterns | Repetition (`aaaa`), sequences (`abcd`, `1234`, `9876`, `абвг`, `あいうえ`), keyboard rows (`qwerty`, `asdf`, `йцукен`), digits only. Each pattern reduces the effective combinations. |
+| Common password | Compares with a list of the 122 most used passwords. It recognises capitals, accents, swaps (`P@ssw0rd`), repetition (`senhasenha`) and digits or symbols around the word (`Password2024!`). The whole list is worth about 10 thousand attempts; each decoration multiplies that by 10 at most. |
 | Combinations | `alphabet ^ length`, adjusted for patterns, stored as `log10` so that a `double` does not overflow. |
 | Entropy | `log2` of the effective combinations, in bits. |
 | Score | 0 to 6 (strength bar) and a weak / medium / strong rating. |
@@ -445,6 +454,14 @@ Text conversations with reply options. **There is no timer.**
 | Leaked too much information | ❌ Lost |
 | Reported too many genuine contacts | ❌ Lost |
 
+**Lines as codes.** A line's internal key says whose it is: `se.v.imp.irmao.1.o` is the second message from the impostor posing as the brother. So the API sends, and the language files use, only a code: `se.c.7600bde7`, the 32-bit FNV-1a of the key. Each reply option is identified by its position on the screen (`slot`, from 0 to 2), which the server shuffles. The impostor's identity only comes out when the match ends or when the player spends a verification on them.
+
+To translate or review the lines, this listing shows the code, the internal key and the text side by side:
+
+```bash
+python3 CrackLab/tests/conversas.py en-US
+```
+
 **Invader:** the roles are swapped. The player picks a disguise (Cousin Leo, Rafael from HostCloud support, or Julia from the agency) and, for each message, the option that raises the least suspicion. At the end, the game shows the **red flags** the player left behind.
 
 | Rule | Easy | Ok | Hard | Ultra Hard |
@@ -503,16 +520,16 @@ The invader wins if at least one attack gets through. `GET /api/adm/catalogo` re
 
 | File | Lines | Responsibility |
 |---|---:|---|
-| `js/app.js` | 356 | Home menu, mode choice, settings, scoreboard screen, start-up and waiting for the server |
+| `js/app.js` | 369 | Home menu, mode choice, settings, scoreboard screen, start-up, waiting for the server and error notices |
 | `js/api.js` | 32 | API client: `api.get` and `api.post` (JSON), `ErroApi` class |
 | `js/ui.js` | 89 | DOM helpers: `el`, `svg`, `limpar`, `icone`, `Relogio` timer, `reduzMovimento` |
-| `js/i18n.js` | 106 | Loads languages, translates keys (`t`), formats numbers, powers and durations |
+| `js/i18n.js` | 114 | Loads languages, translates keys (`t`), formats numbers, powers and durations |
 | `js/placar.js` | 94 | The player's scoreboard in `localStorage` |
-| `js/modos/forca.js` | 370 | Brute force (Victim and Invader) |
-| `js/modos/sqli.js` | 226 | SQL injection |
-| `js/modos/dos.js` | 266 | DoS, including the SVG load chart |
-| `js/modos/social.js` | 339 | Social engineering, including the phone with chats |
-| `js/modos/admin.js` | 533 | Administrator side: the set-up screen and the match animation (editor, terminal, DoS chart and phones) |
+| `js/modos/forca.js` | 377 | Brute force (Victim and Invader) |
+| `js/modos/sqli.js` | 231 | SQL injection |
+| `js/modos/dos.js` | 273 | DoS, including the SVG load chart |
+| `js/modos/social.js` | 352 | Social engineering, including the phone with chats |
+| `js/modos/admin.js` | 538 | Administrator side: the set-up screen and the match animation (editor, terminal, DoS chart and phones) |
 | `js/modos/admin-codigo.js` | 214 | Login-route code snippets in each of the 9 languages, shown in the victim's editor |
 
 ### 6.3 Interface start-up
@@ -581,11 +598,22 @@ Each mode exports `iniciar(ctx)`. The `ctx` object is built by `jogar()` in `app
 | Text direction | Arabic switches to `dir="rtl"` automatically |
 | Page language | `<html lang>` follows the chosen language |
 
+### 6.7 When an action fails
+
+Each mode unlocks its own screen, with the typed password back in its field, and the top of the page shows a notice:
+
+| Server response | Notice |
+|---|---|
+| None | Could not reach the server |
+| `503 lotado` or `503 ocupado` | The server is full right now |
+| `404 sessao` | This game is no longer on the server |
+| Any other error | That action failed |
+
 ---
 
 ## 7. Languages (i18n)
 
-Each language is a flat JSON file (`key → text`) in `web/i18n/`. Text keys come from the C code (e.g. `sq.t.3`) or from the front end itself.
+Each language is a flat JSON file (`key → text`) in `web/i18n/`. Text keys come from the C code (e.g. `sq.t.3`) or from the front end itself. Social engineering lines use codes (`se.c.…`), explained in [section 5.4](#54-social-engineering).
 
 | Code | Language | Type |
 |---|---|---|
@@ -603,6 +631,7 @@ Each language is a flat JSON file (`key → text`) in `web/i18n/`. Text keys com
 |---|---|
 | Variants | The file declares `"_base": "en-US"` (for example) and only holds the keys that differ |
 | Missing key | Falls back to English (`en-US`) |
+| Lines from an earlier server | `t()` also understands the internal keys it sends: it works out the code and finds the text |
 | Placeholders | `{n}`, `{s}` and so on are filled in by `t(key, params)`; they must match `pt-BR` |
 | Numbers | `fmtNum` uses the language's `Intl.NumberFormat`; large powers appear as `6.6 × 10¹⁸` |
 
@@ -628,12 +657,35 @@ Each language is a flat JSON file (`key → text`) in `web/i18n/`. Text keys com
 | Build | CMake with `-Wall -Wextra` | No warnings |
 | Every mode, on both sides | A Playwright script plays whole matches by clicking random options, in several languages and difficulty levels | Matches finish with no console errors; scoreboard updated |
 | Per-match difficulty | Request with `"dificuldade": 3` | Server replies `"tempo": 3` |
-| Language files | A script checks for missing keys, extra keys and placeholders that differ from `pt-BR` | 16 valid files |
+| Language files | `test_interface.py` checks for missing keys, extra keys and placeholders that differ from `pt-BR` | 16 valid files |
 | Container | `docker build` + `docker run -e PORT=10000` | Server starts and responds |
 | End to end on the internet | `GET https://cracklab-two.vercel.app/api/estado` | Response comes from Render (`x-render-origin-server: Render`) |
 | Local-mode protection | Request with `Host: evil.com` | `403` |
-| API tests | `python3 -m unittest discover -s CrackLab/tests` (starts the server and calls the routes): social engineering replies per option and the Administrator side (invalid set-up, winner and bet, chat coherence, text keys, the language's effect, 2FA, catalogue, texts in every language) | All pass |
 | Administrator side in the browser | Playwright: animated match in pt-BR with a bet, Arabic with reduced motion, a 390 px screen, leaving mid-animation and an old scoreboard in `localStorage` | No console errors; nothing keeps running after leaving |
+
+### 9.1 Automated tests
+
+With the server built in `build/` (section 8):
+
+```bash
+python3 -m unittest discover -s CrackLab/tests
+```
+
+There are 54 tests. They start the server on a free port, in a temporary folder, and need no package besides Python 3. The C programs are compiled on the spot, with AddressSanitizer and UBSan when the compiler has both. Whatever the machine lacks (a C compiler, Node 22, Linux) is skipped, with the reason.
+
+| File | What it checks |
+|---|---|
+| `test_unidades.py` | Runs the programs in `tests/c/`: UTF-8, JSON, random draws, hashing, SHA-256, password analysis, matches (slots, lock, whole games at the 4 levels) and HTTP (deadlines, partial sends, slots) |
+| `test_engsocial.py` | Replies for each option, impostor kept secret, line codes in every language |
+| `test_admin.py` | Administrator side: invalid set-up, winner, bet, chats, language, 2FA, catalogue |
+| `test_falhas.py` | Memory, threads, secure draws or descriptors that fail; slow clients |
+| `test_memoria.py` | Searches the server's memory for the password that was just typed |
+| `test_texto.py` | Escaped emojis, long names in several alphabets, invalid bytes |
+| `test_placar.py` | History file rotation without losing matches |
+| `test_porta.py` | Accepted and refused ports, `--porta` and `PORT` |
+| `test_interface.py` | Texts used by the screens, password tags, compatibility with an earlier server |
+
+The results of the latest audit, with load, memory and thread checkers and random inputs, are in the [audit report](Audit.md#6-tests).
 
 ---
 
@@ -644,6 +696,10 @@ Each language is a flat JSON file (`key → text`) in `web/i18n/`. Text keys com
 | Sessions live only in memory | Restarting the server ends matches in progress |
 | A single process | Several copies of the server cannot run behind a load balancer without sharing sessions |
 | Scoreboard in the browser | Clearing browser data wipes the scoreboard; there are no user accounts or global rankings |
-| No per-IP limit | There are limits on concurrent connections (64) and sessions (512), but not per person |
+| No per-IP limit | There are limits on concurrent connections (64) and open matches (4,096), but not per person. Someone who opens 4,096 matches at once can still block new ones for up to 5 minutes |
+| Open source | Anyone reading the source can recompute the social engineering line codes, and the chat text itself gives hints. The codes take the answer off the network; they are not encryption |
+| Common passwords | The list has 122 passwords, nearly all in the Latin alphabet |
+| No HTTPS of its own | On the internet, HTTPS comes from the hosting proxy |
+| macOS | Not tested yet; the tests only ran on Linux |
 | Simplified simulations | The numbers teach orders of magnitude; they do not reproduce real attacks |
 | AI-made translations | The 15 languages other than Portuguese were translated by the AI agent and should be reviewed by native speakers |

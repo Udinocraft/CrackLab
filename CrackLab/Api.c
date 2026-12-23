@@ -14,6 +14,7 @@
 #include "AdminSim.h"
 #include "Aleatorio.h"
 
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -21,8 +22,10 @@
 #include <pthread.h>
 
 #define VERSAO "3.0"
-#define MAX_SESSOES 512
+#define MAX_SESSOES 4096
+#define SESSAO_EM_USO_S 300   /* usada ha menos do que isso: ninguem toma a vaga dela */
 #define SESSAO_EXPIRA_S 3600
+#define TAM_SENHA 512     /* a tela aceita 128 caracteres: ate 384 bytes em UTF-8 */
 #define FOLGA_PRAZO 1.5   /* segundos de tolerancia (latencia da rede/animacao) */
 
 /* ------------------------------- sessoes ------------------------------- */
@@ -49,7 +52,7 @@ typedef struct {
     Dificuldade dif;
     double ultimoUso;
     double prazo;            /* fim da decisao atual (relogio monotonico) */
-    char usuario[64];
+    char usuario[TAM_USUARIO];
     int registrada;
     unsigned int semente2fa; /* eng. social: gera o codigo 2FA do painel */
     union {
@@ -67,35 +70,42 @@ static Sessao g_sessoes[MAX_SESSOES];
 static pthread_mutex_t g_trava = PTHREAD_MUTEX_INITIALIZER;
 static int g_salvarHistorico = 1; /* so no modo local: no modo publico o placar fica no navegador */
 
+static void erro(Resposta *r, int status, const char *codigo);
+
 static double agora(void) {
     struct timespec t;
     clock_gettime(CLOCK_MONOTONIC, &t);
     return (double)t.tv_sec + (double)t.tv_nsec / 1e9;
 }
 
-/* Cria sessao nova (chamar com a trava). Reaproveita a mais antiga
-   se a tabela estiver cheia. */
-static Sessao *sessao_nova(TipoSessao tipo, const char *usuario, Dificuldade dif) {
+/* Abre uma partida (chamar com a trava). Sem vaga livre, usa a da mais
+   antiga entre as que ja acabaram ou, se nao houver, entre as paradas
+   ha mais de 5 minutos: partida em uso nunca e apagada. NULL = nao
+   abriu, e o erro ja esta em 'r'. */
+static Sessao *sessao_nova(TipoSessao tipo, const char *usuario, Dificuldade dif, Resposta *r) {
     double t = agora();
-    Sessao *livre = NULL, *antiga = &g_sessoes[0];
+    Sessao *livre = NULL, *acabada = NULL, *parada = NULL;
     for (int i = 0; i < MAX_SESSOES; i++) {
         Sessao *s = &g_sessoes[i];
-        if (s->usada && t - s->ultimoUso > SESSAO_EXPIRA_S) s->usada = 0;
-        if (!s->usada && !livre) livre = s;
-        if (s->ultimoUso < antiga->ultimoUso) antiga = s;
+        double semUso = t - s->ultimoUso;
+        if (s->usada && semUso > SESSAO_EXPIRA_S) s->usada = 0;
+        if (!s->usada) livre = s;
+        else if (s->registrada) { if (!acabada || s->ultimoUso < acabada->ultimoUso) acabada = s; }
+        else if (semUso > SESSAO_EM_USO_S) { if (!parada || s->ultimoUso < parada->ultimoUso) parada = s; }
     }
-    Sessao *s = livre ? livre : antiga;
+    Sessao *s = livre ? livre : acabada ? acabada : parada;
+    if (!s) { erro(r, 503, "lotado"); return NULL; }
+
+    struct { unsigned char id[16]; unsigned int semente2fa; } sorteio;
+    if (aleatorio_bytes(&sorteio, sizeof(sorteio)) != 0) { r->status = 500; return NULL; }
+
     hash_apagar(s, sizeof(*s));
     s->usada = 1;
     s->tipo = tipo;
     s->dif = dif;
     s->ultimoUso = t;
-
-    unsigned char bytes[16];
-    aleatorio_bytes(bytes, sizeof(bytes));
-    for (int i = 0; i < 16; i++) snprintf(s->id + i * 2, 3, "%02x", bytes[i]);
-    aleatorio_bytes(&s->semente2fa, sizeof(s->semente2fa));
-
+    for (int i = 0; i < 16; i++) snprintf(s->id + i * 2, 3, "%02x", sorteio.id[i]);
+    s->semente2fa = sorteio.semente2fa;
     snprintf(s->usuario, sizeof(s->usuario), "%s", (usuario && usuario[0]) ? usuario : "-");
     return s;
 }
@@ -269,8 +279,12 @@ static void escrever_sim(Json *j, const char *chave, const SimulacaoForca *s) {
 }
 
 static void rota_fb_forca(const Requisicao *req, Resposta *r) {
-    char senha[256];
-    if (!json_ler_str(req->corpo, "senha", senha, sizeof(senha))) { erro(r, 400, "senha"); return; }
+    char senha[TAM_SENHA] = "";
+    if (!json_ler_str(req->corpo, "senha", senha, sizeof(senha))) {
+        hash_apagar(senha, sizeof(senha));   /* o JSON pode ter quebrado depois de copiar um pedaco */
+        erro(r, 400, "senha");
+        return;
+    }
     Json j;
     json_iniciar(&j);
     json_abre_obj(&j, NULL);
@@ -287,10 +301,11 @@ static void rota_fb_forca(const Requisicao *req, Resposta *r) {
 }
 
 static void rota_fb_vitima_iniciar(const Requisicao *req, Resposta *r) {
-    char usuario[64] = "";
+    char usuario[TAM_USUARIO] = "";
     json_ler_str(req->corpo, "usuario", usuario, sizeof(usuario));
     pthread_mutex_lock(&g_trava);
-    Sessao *s = sessao_nova(S_FB_VIT, usuario, dif_do_pedido(req));
+    Sessao *s = sessao_nova(S_FB_VIT, usuario, dif_do_pedido(req), r);
+    if (!s) { pthread_mutex_unlock(&g_trava); return; }
     definir_prazo(s);
     Json j;
     json_iniciar(&j);
@@ -305,76 +320,106 @@ static void rota_fb_vitima_iniciar(const Requisicao *req, Resposta *r) {
 }
 
 static void rota_fb_vitima_enviar(const Requisicao *req, Resposta *r) {
-    char id[40] = "", senha[256] = "";
+    char id[40] = "";
     json_ler_str(req->corpo, "sessao", id, sizeof(id));
-    json_ler_str(req->corpo, "senha", senha, sizeof(senha));
 
+    /* Com a trava, so reserva o envio e copia a partida. A analise e o
+       hash, que sao lentos, usam a copia e nao fazem ninguem esperar. */
+    Sessao minha;
+    int esgotou = 0;
     pthread_mutex_lock(&g_trava);
     Sessao *s = sessao_achar(id, S_FB_VIT);
-    if (!s) { pthread_mutex_unlock(&g_trava); hash_apagar(senha, sizeof(senha)); erro(r, 404, "sessao"); return; }
-    if (s->u.fbv.enviada) { pthread_mutex_unlock(&g_trava); hash_apagar(senha, sizeof(senha)); erro(r, 409, "ja_enviada"); return; }
-    s->u.fbv.enviada = 1;
+    int recusa = !s ? 404 : s->u.fbv.enviada ? 409 : 0;
+    if (!recusa) {
+        minha = *s;
+        esgotou = atrasado(s);
+        s->u.fbv.enviada = 1;
+        s->registrada = 1;
+    }
+    pthread_mutex_unlock(&g_trava);
+    if (recusa) { erro(r, recusa, recusa == 404 ? "sessao" : "ja_enviada"); return; }
+
+    char senha[TAM_SENHA] = "";
+    json_ler_str(req->corpo, "senha", senha, sizeof(senha));
 
     Json j;
     json_iniciar(&j);
     json_abre_obj(&j, NULL);
 
-    if (atrasado(s) || senha[0] == '\0') {
+    if (esgotou || senha[0] == '\0') {
         json_bool(&j, "tempoEsgotado", 1);
-        registrar(s, MODO_VITIMA, ATQ_FORCA_BRUTA, 0, 0);
-        escrever_fim(&j, s, 1, 0);
+        registrar(&minha, MODO_VITIMA, ATQ_FORCA_BRUTA, 0, 0);
+        escrever_fim(&j, &minha, 1, 0);
     } else {
         HashSenha h;
         AnaliseSenha a = fb_analisar(senha);
-        int okHash = hash_criar(senha, &h) == 0;
-        SimulacaoForca sim = fb_simular(a.log10Combinacoes, s->dif);
+        if (hash_criar(senha, &h) != 0) {
+            /* falhou aqui, e nao no jogador: a partida volta a aceitar a senha */
+            hash_apagar(senha, sizeof(senha));
+            pthread_mutex_lock(&g_trava);
+            s = sessao_achar(id, S_FB_VIT);
+            if (s) s->u.fbv.enviada = s->registrada = 0;
+            pthread_mutex_unlock(&g_trava);
+            json_liberar(&j);
+            r->status = 500;
+            return;
+        }
+        SimulacaoForca sim = fb_simular(a.log10Combinacoes, minha.dif);
         json_bool(&j, "tempoEsgotado", 0);
-        json_str(&j, "hash", okHash ? h.codificado : "");
+        json_str(&j, "hash", h.codificado);
         escrever_analise(&j, "analise", &a);
         escrever_sim(&j, "simulacao", &sim);
-        registrar(s, MODO_VITIMA, ATQ_FORCA_BRUTA, !sim.quebrada, a.log10Combinacoes);
-        escrever_fim(&j, s, 1, !sim.quebrada);
+        registrar(&minha, MODO_VITIMA, ATQ_FORCA_BRUTA, !sim.quebrada, a.log10Combinacoes);
+        escrever_fim(&j, &minha, 1, !sim.quebrada);
         hash_apagar(&h, sizeof(h));
     }
-    json_fecha_obj(&j);
-    pthread_mutex_unlock(&g_trava);
     hash_apagar(senha, sizeof(senha));
+    json_fecha_obj(&j);
     enviar_json(r, &j, 200);
 }
 
 static void rota_fb_invasor_iniciar(const Requisicao *req, Resposta *r) {
-    char usuario[64] = "";
+    char usuario[TAM_USUARIO] = "";
     json_ler_str(req->corpo, "usuario", usuario, sizeof(usuario));
+    Dificuldade dif = dif_do_pedido(req);
+
+    /* O bot escolhe a senha e calcula o hash antes de fechar a trava. */
+    FbInvasor bot;
+    memset(&bot, 0, sizeof(bot));
+    fb_gerar_senha_bot(dif, bot.senha, sizeof(bot.senha));
+    bot.analise = fb_analisar(bot.senha);
+    if (hash_criar(bot.senha, &bot.hash) != 0) { r->status = 500; return; }
+
+    char id[33];
     pthread_mutex_lock(&g_trava);
-    Sessao *s = sessao_nova(S_FB_INV, usuario, dif_do_pedido(req));
-    FbInvasor *b = &s->u.fbi;
-    fb_gerar_senha_bot(s->dif, b->senha, sizeof(b->senha));
-    b->analise = fb_analisar(b->senha);
-    hash_criar(b->senha, &b->hash);
+    Sessao *s = sessao_nova(S_FB_INV, usuario, dif, r);
+    if (!s) { pthread_mutex_unlock(&g_trava); return; }
+    s->u.fbi = bot;
     definir_prazo(s);
+    memcpy(id, s->id, sizeof(id));
+    pthread_mutex_unlock(&g_trava);
 
     Json j;
     json_iniciar(&j);
     json_abre_obj(&j, NULL);
-    json_str(&j, "sessao", s->id);
-    json_int(&j, "tempo", config_tempo_de(s->dif));
-    json_int(&j, "dificuldade", s->dif);
-    json_str(&j, "hash", b->hash.codificado);
+    json_str(&j, "sessao", id);
+    json_int(&j, "tempo", config_tempo_de(dif));
+    json_int(&j, "dificuldade", dif);
+    json_str(&j, "hash", bot.hash.codificado);
     /* Informacao vazada sobre a senha do bot, menor quanto mais dificil */
     json_abre_obj(&j, "intel");
-    if (s->dif == DIF_EASY) {
-        json_int(&j, "comprimento", b->analise.comprimento);
-        json_int(&j, "classes", b->analise.classes);
-    } else if (s->dif == DIF_OK) {
-        json_int(&j, "comprimento", b->analise.comprimento);
-    } else if (s->dif == DIF_HARD) {
-        int min = b->analise.comprimento - 1 - aleatorio_int(2);
+    if (dif == DIF_EASY) {
+        json_int(&j, "comprimento", bot.analise.comprimento);
+        json_int(&j, "classes", bot.analise.classes);
+    } else if (dif == DIF_OK) {
+        json_int(&j, "comprimento", bot.analise.comprimento);
+    } else if (dif == DIF_HARD) {
+        int min = bot.analise.comprimento - 1 - aleatorio_int(2);
         json_int(&j, "compMin", min < 1 ? 1 : min);
         json_int(&j, "compMax", min + 3);
     }
     json_fecha_obj(&j);
     json_fecha_obj(&j);
-    pthread_mutex_unlock(&g_trava);
     enviar_json(r, &j, 200);
 }
 
@@ -463,10 +508,11 @@ static void escrever_sql_vitima(Json *j, const SqlVitima *v) {
 }
 
 static void rota_sq_vitima_iniciar(const Requisicao *req, Resposta *r) {
-    char usuario[64] = "";
+    char usuario[TAM_USUARIO] = "";
     json_ler_str(req->corpo, "usuario", usuario, sizeof(usuario));
     pthread_mutex_lock(&g_trava);
-    Sessao *s = sessao_nova(S_SQ_VIT, usuario, dif_do_pedido(req));
+    Sessao *s = sessao_nova(S_SQ_VIT, usuario, dif_do_pedido(req), r);
+    if (!s) { pthread_mutex_unlock(&g_trava); return; }
     sq_vitima_iniciar(&s->u.sqv, s->dif);
     definir_prazo(s);
     Json j;
@@ -524,10 +570,11 @@ static void rota_sq_vitima_rodada(const Requisicao *req, Resposta *r) {
 }
 
 static void rota_sq_invasor_iniciar(const Requisicao *req, Resposta *r) {
-    char usuario[64] = "";
+    char usuario[TAM_USUARIO] = "";
     json_ler_str(req->corpo, "usuario", usuario, sizeof(usuario));
     pthread_mutex_lock(&g_trava);
-    Sessao *s = sessao_nova(S_SQ_INV, usuario, dif_do_pedido(req));
+    Sessao *s = sessao_nova(S_SQ_INV, usuario, dif_do_pedido(req), r);
+    if (!s) { pthread_mutex_unlock(&g_trava); return; }
     sq_invasor_iniciar(&s->u.sqi, s->dif);
     definir_prazo(s);
     Json j;
@@ -631,10 +678,11 @@ static void escrever_jogo_dos(Json *j, const DosJogo *g) {
 }
 
 static void rota_ds_iniciar(const Requisicao *req, Resposta *r, int invasor) {
-    char usuario[64] = "";
+    char usuario[TAM_USUARIO] = "";
     json_ler_str(req->corpo, "usuario", usuario, sizeof(usuario));
     pthread_mutex_lock(&g_trava);
-    Sessao *s = sessao_nova(invasor ? S_DS_INV : S_DS_VIT, usuario, dif_do_pedido(req));
+    Sessao *s = sessao_nova(invasor ? S_DS_INV : S_DS_VIT, usuario, dif_do_pedido(req), r);
+    if (!s) { pthread_mutex_unlock(&g_trava); return; }
     ds_iniciar(&s->u.ds, s->dif, invasor);
     definir_prazo(s);
     Json j;
@@ -708,7 +756,19 @@ static int codigo_2fa(const Sessao *s) {
     return (int)(x % 1000000u);
 }
 
-/* Chave-base da conversa de um contato num passo: "se.v.imp.mae.1",
+/* Escreve uma fala da conversa pelo codigo neutro dela: "se.c." + FNV-1a de
+   32 bits da chave interna. A chave interna diz quem e o impostor e qual a
+   melhor opcao, por isso nao sai do servidor; o codigo so aponta o texto nos
+   arquivos de idioma. tests/conversas.py lista os codigos com as chaves. */
+static void json_fala(Json *j, const char *nome, const char *chaveInterna) {
+    uint32_t h = 2166136261u;
+    for (const char *p = chaveInterna; *p; p++) h = (h ^ (unsigned char)*p) * 16777619u;
+    char codigo[16];
+    snprintf(codigo, sizeof(codigo), "se.c.%08x", (unsigned int)h);
+    json_str(j, nome, codigo);
+}
+
+/* Chave interna da conversa de um contato num passo: "se.v.imp.mae.1",
    "se.v.gen.mae.1" ou, na pista falsa do Ultra Hard, "se.v.gen.mae.0.u".
    Mensagem = base (+ ".o"/".s" no impostor); opcao = base + ".opN";
    resposta = opcao + ".r" (verdadeiro) ou + ".desvia" etc. (impostor). */
@@ -736,14 +796,13 @@ static void escrever_contato(Json *j, const SeVitima *v, int c) {
         base_conversa(v, c, passo, base, sizeof(base));
         if (imp) snprintf(chave, sizeof(chave), "%s.%s", base, se_vitima_sutil(v) ? "s" : "o");
         else snprintf(chave, sizeof(chave), "%s", base);
-        json_str(j, "mensagem", chave);
+        json_fala(j, "mensagem", chave);
         json_abre_arr(j, "opcoes");
         for (int k = 0; k < SE_OPCOES; k++) {
-            int slot = v->ordem[c][k];
-            snprintf(chave, sizeof(chave), "%s.op%d", base, slot);
+            snprintf(chave, sizeof(chave), "%s.op%d", base, v->ordem[c][k]);
             json_abre_obj(j, NULL);
-            json_int(j, "slot", slot);
-            json_str(j, "chave", chave);
+            json_int(j, "slot", k);   /* posicao na tela: o numero da opcao no roteiro diria qual e a melhor */
+            json_fala(j, "chave", chave);
             json_fecha_obj(j);
         }
         json_fecha_arr(j);
@@ -767,10 +826,11 @@ static void escrever_se_vitima(Json *j, const SeVitima *v) {
 }
 
 static void rota_se_vitima_iniciar(const Requisicao *req, Resposta *r) {
-    char usuario[64] = "";
+    char usuario[TAM_USUARIO] = "";
     json_ler_str(req->corpo, "usuario", usuario, sizeof(usuario));
     pthread_mutex_lock(&g_trava);
-    Sessao *s = sessao_nova(S_SE_VIT, usuario, dif_do_pedido(req));
+    Sessao *s = sessao_nova(S_SE_VIT, usuario, dif_do_pedido(req), r);
+    if (!s) { pthread_mutex_unlock(&g_trava); return; }
     se_vitima_iniciar(&s->u.sev, s->dif);
     Json j;
     json_iniciar(&j);
@@ -806,12 +866,13 @@ static void rota_se_vitima_acao(const Requisicao *req, Resposta *r, const char *
     if (strcmp(acao, "responder") == 0) {
         char base[48], enviada[64], chave[80] = "";
         base_conversa(v, c, v->passo[c], base, sizeof(base));
+        int opcao = (slot >= 0 && slot < SE_OPCOES) ? v->ordem[c][slot] : -1;
         SeRespostaVitima rv;
-        if (!se_vitima_responder(v, c, (int)slot, &rv)) {
+        if (!se_vitima_responder(v, c, opcao, &rv)) {
             pthread_mutex_unlock(&g_trava); json_liberar(&j); erro(r, 409, "invalido"); return;
         }
-        snprintf(enviada, sizeof(enviada), "%s.op%d", base, (int)slot);
-        json_str(&j, "enviada", enviada);
+        snprintf(enviada, sizeof(enviada), "%s.op%d", base, opcao);
+        json_fala(&j, "enviada", enviada);
         static const char *const SUFIXO[] = {
             [SE_R_NORMAL] = "r", [SE_R_DESVIA] = "desvia", [SE_R_PRESSIONA] = "pressiona", [SE_R_OBRIGADO] = "obrigado"
         };
@@ -819,7 +880,7 @@ static void rota_se_vitima_acao(const Requisicao *req, Resposta *r, const char *
             snprintf(chave, sizeof(chave), "%s.%s", enviada, se_vitima_e_impostor(v, c) ? "responde" : "r");
         else if (rv.tipoResposta != SE_R_NENHUMA)
             snprintf(chave, sizeof(chave), "%s.%s", enviada, SUFIXO[rv.tipoResposta]);
-        if (chave[0]) json_str(&j, "resposta", chave); else json_null(&j, "resposta");
+        if (chave[0]) json_fala(&j, "resposta", chave); else json_null(&j, "resposta");
         static const char *const EF[] = { "ok", "pergunta", "recusa", "vaza_info", "vaza_critico" };
         json_str(&j, "efeito", EF[rv.efeito]);
     } else if (strcmp(acao, "verificar") == 0) {
@@ -866,11 +927,10 @@ static void escrever_opcoes_invasor(Json *j, const SeInvasor *s) {
     if (!s->fim) {
         json_abre_arr(j, "opcoes");
         for (int k = 0; k < SE_OPCOES; k++) {
-            int slot = s->ordem[k];
-            snprintf(chave, sizeof(chave), "se.i.%s.%d.op%d", se_nome_persona(s->persona), s->passo, slot);
+            snprintf(chave, sizeof(chave), "se.i.%s.%d.op%d", se_nome_persona(s->persona), s->passo, s->ordem[k]);
             json_abre_obj(j, NULL);
-            json_int(j, "slot", slot);
-            json_str(j, "chave", chave);
+            json_int(j, "slot", k);
+            json_fala(j, "chave", chave);
             json_fecha_obj(j);
         }
         json_fecha_arr(j);
@@ -878,13 +938,14 @@ static void escrever_opcoes_invasor(Json *j, const SeInvasor *s) {
 }
 
 static void rota_se_invasor_iniciar(const Requisicao *req, Resposta *r) {
-    char usuario[64] = "";
+    char usuario[TAM_USUARIO] = "";
     long long persona = 0;
     json_ler_str(req->corpo, "usuario", usuario, sizeof(usuario));
     json_ler_int(req->corpo, "persona", &persona);
     if (persona < 0 || persona >= SE_P_TOTAL) persona = 0;
     pthread_mutex_lock(&g_trava);
-    Sessao *s = sessao_nova(S_SE_INV, usuario, dif_do_pedido(req));
+    Sessao *s = sessao_nova(S_SE_INV, usuario, dif_do_pedido(req), r);
+    if (!s) { pthread_mutex_unlock(&g_trava); return; }
     se_invasor_iniciar(&s->u.sei, s->dif, (int)persona);
     Json j;
     json_iniciar(&j);
@@ -911,19 +972,24 @@ static void rota_se_invasor_responder(const Requisicao *req, Resposta *r) {
     if (!s) { pthread_mutex_unlock(&g_trava); erro(r, 404, "sessao"); return; }
     SeInvasor *q = &s->u.sei;
     int passoAntes = q->passo;
+    int opcao = (slot >= 0 && slot < SE_OPCOES) ? q->ordem[slot] : -1;
     SeRespostaInvasor ri;
-    if (!se_invasor_responder(q, (int)slot, &ri)) { pthread_mutex_unlock(&g_trava); erro(r, 409, "invalido"); return; }
+    if (!se_invasor_responder(q, opcao, &ri)) { pthread_mutex_unlock(&g_trava); erro(r, 409, "invalido"); return; }
 
     char chave[64];
     const char *persona = se_nome_persona(q->persona);
     Json j;
     json_iniciar(&j);
     json_abre_obj(&j, NULL);
-    snprintf(chave, sizeof(chave), "se.i.%s.%d.op%d", persona, passoAntes, (int)slot);
-    json_str(&j, "enviada", chave);
-    if (q->fim) snprintf(chave, sizeof(chave), "se.i.fim.%s", MOTIVOS[q->motivo]);
-    else snprintf(chave, sizeof(chave), "se.i.%s.%d.op%d.%s", persona, passoAntes, (int)slot, ri.desconfiada ? "desconfia" : "calma");
-    json_str(&j, "resposta", chave);
+    snprintf(chave, sizeof(chave), "se.i.%s.%d.op%d", persona, passoAntes, opcao);
+    json_fala(&j, "enviada", chave);
+    if (q->fim) {
+        snprintf(chave, sizeof(chave), "se.i.fim.%s", MOTIVOS[q->motivo]);
+        json_str(&j, "resposta", chave);
+    } else {
+        snprintf(chave, sizeof(chave), "se.i.%s.%d.op%d.%s", persona, passoAntes, opcao, ri.desconfiada ? "desconfia" : "calma");
+        json_fala(&j, "resposta", chave);
+    }
     json_bool(&j, "desconfiada", ri.desconfiada);
     escrever_opcoes_invasor(&j, q);
     if (q->fim) {
@@ -1001,11 +1067,15 @@ static void escrever_ataque_adm(Json *j, const AdResultado *a) {
             for (int i = 0; i < s->qtd; i++) {
                 json_abre_obj(j, NULL);
                 snprintf(chave, sizeof(chave), "se.i.%s.%d.op%d", persona, i, s->slot[i]);
-                json_str(j, "enviada", chave);
-                if (i == s->qtd - 1) snprintf(chave, sizeof(chave), "se.i.fim.%s", MOTIVOS[s->motivo]);
-                else snprintf(chave, sizeof(chave), "se.i.%s.%d.op%d.%s", persona, i, s->slot[i],
-                              s->desconfiada[i] ? "desconfia" : "calma");
-                json_str(j, "resposta", chave);
+                json_fala(j, "enviada", chave);
+                if (i == s->qtd - 1) {
+                    snprintf(chave, sizeof(chave), "se.i.fim.%s", MOTIVOS[s->motivo]);
+                    json_str(j, "resposta", chave);
+                } else {
+                    snprintf(chave, sizeof(chave), "se.i.%s.%d.op%d.%s", persona, i, s->slot[i],
+                             s->desconfiada[i] ? "desconfia" : "calma");
+                    json_fala(j, "resposta", chave);
+                }
                 json_bool(j, "desconfiada", s->desconfiada[i]);
                 json_num(j, "suspeita", s->suspeita[i]);
                 json_fecha_obj(j);
@@ -1053,7 +1123,7 @@ static void rota_adm_catalogo(Resposta *r) {
    roteiro inteiro e anima. Sem dificuldade: o equilibrio vem do site,
    da linguagem e das defesas que o bot vitima compra. */
 static void rota_adm_partida(const Requisicao *req, Resposta *r) {
-    char usuario[64] = "";
+    char usuario[TAM_USUARIO] = "";
     long long site = -1, ling = -1, aposta = -1;
     int ataques[AD_MAX_ATAQUES + 2];
     json_ler_str(req->corpo, "usuario", usuario, sizeof(usuario));
@@ -1077,11 +1147,9 @@ static void rota_adm_partida(const Requisicao *req, Resposta *r) {
 
     AdPartida *p = calloc(1, sizeof(*p));
     if (!p) { r->status = 500; return; }
-    pthread_mutex_lock(&g_trava);
-    ad_jogar(&cfg, p);
+    ad_jogar(&cfg, p);   /* nao usa nada compartilhado: dispensa a trava */
     int venceu = p->acertou;   /* -1 sem aposta */
     registrar_partida(usuario, MODO_ADMIN, cfg.ataques[0], -1, venceu, p->invasorVenceu, p->gasto);
-    pthread_mutex_unlock(&g_trava);
 
     Json j;
     json_iniciar(&j);
@@ -1138,6 +1206,11 @@ void api_tratar(const Requisicao *req, Resposta *r) {
     const char *c = req->caminho;
     int get = strcmp(req->metodo, "GET") == 0;
     int post = strcmp(req->metodo, "POST") == 0;
+
+    /* Quase todo POST sorteia alguma coisa: sem sorteio seguro, recusa
+       antes de mexer em qualquer partida. */
+    unsigned char sorteio;
+    if (post && aleatorio_bytes(&sorteio, 1) != 0) { r->status = 500; return; }
 
     if (get && !strcmp(c, "/api/estado")) rota_estado(r);
 

@@ -56,10 +56,18 @@ export async function carregarIdioma(codigo) {
 
 export function idiomaAtual() { return atual; }
 
+// As falas da engenharia social tem codigos neutros ("se.c.1a2b3c4d"), para
+// a chave nao dizer quem e o impostor. Um servidor anterior a essa mudanca
+// ainda manda a chave interna ("se.v.imp..."): o codigo e o FNV-1a dela.
+function codigoDaFala(chave) {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < chave.length; i++) h = Math.imul(h ^ chave.charCodeAt(i), 0x01000193) >>> 0;
+  return `se.c.${h.toString(16).padStart(8, '0')}`;
+}
+
 // t('chave', {n: 3}) -> substitui {n}
 export function t(chave, params) {
-  let s = dicionario[chave];
-  if (s === undefined) s = chave;
+  let s = dicionario[chave] ?? dicionario[codigoDaFala(chave)] ?? chave;
   if (params) s = s.replace(/\{(\w+)\}/g, (m, k) => (params[k] !== undefined ? params[k] : m));
   return s;
 }

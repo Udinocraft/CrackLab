@@ -15,7 +15,7 @@
  *                                 fica no navegador de cada jogador)
  *
  * A porta tambem pode vir da variavel de ambiente PORT (padrao das
- * hospedagens, como o Render).
+ * hospedagens, como o Render); --porta vale mais do que ela.
  *
  * Depois e so abrir o endereco mostrado no navegador.
  * ---------------------------------------------------------
@@ -24,6 +24,7 @@
 #define _POSIX_C_SOURCE 200809L
 #include "Http.h"
 #include "Api.h"
+#include "Aleatorio.h"
 #include "ForcaBruta.h"
 
 #include <stdio.h>
@@ -54,15 +55,26 @@ static const char *achar_pasta_web(const char *escolhida) {
     return NULL;
 }
 
+/* Porta escrita em 'texto', ou 0 se nao for um numero de 1 a 65535. So
+   valem digitos: "80abc", "+80" e " 80" sao recusados, e nao lidos como 80. */
+static int ler_porta(const char *texto) {
+    int porta = 0;
+    for (const char *p = texto; *p; p++) {
+        if (*p < '0' || *p > '9') return 0;
+        porta = porta * 10 + (*p - '0');
+        if (porta > 65535) return 0;
+    }
+    return porta;
+}
+
 int main(int argc, char **argv) {
-    int porta = 8080;
     const char *host = "127.0.0.1";
-    const char *portaAmbiente = getenv("PORT");
-    if (portaAmbiente && *portaAmbiente) porta = atoi(portaAmbiente);
+    const char *textoPorta = getenv("PORT");
+    if (!textoPorta || !*textoPorta) textoPorta = "8080";
     const char *web = NULL;
 
     for (int i = 1; i < argc; i++) {
-        if (!strcmp(argv[i], "--porta") && i + 1 < argc) porta = atoi(argv[++i]);
+        if (!strcmp(argv[i], "--porta") && i + 1 < argc) textoPorta = argv[++i];
         else if (!strcmp(argv[i], "--web") && i + 1 < argc) web = argv[++i];
         else if (!strcmp(argv[i], "--host") && i + 1 < argc) host = argv[++i];
         else {
@@ -70,11 +82,19 @@ int main(int argc, char **argv) {
             return 0;
         }
     }
-    if (porta <= 0 || porta > 65535) { fprintf(stderr, "Porta invalida.\n"); return 1; }
+    int porta = ler_porta(textoPorta);
+    if (!porta) { fprintf(stderr, "Porta invalida: \"%s\". Use um numero de 1 a 65535.\n", textoPorta); return 1; }
 
     const char *pasta = achar_pasta_web(web);
     if (!pasta) {
         fprintf(stderr, "Nao encontrei a pasta web/ (index.html). Use --web CAMINHO.\n");
+        return 1;
+    }
+
+    /* os salts e os ids das partidas dependem do gerador seguro do sistema */
+    unsigned char sorteio;
+    if (aleatorio_bytes(&sorteio, 1) != 0) {
+        fprintf(stderr, "O gerador de numeros aleatorios do sistema (getentropy) nao responde. Sem ele o CrackLab nao roda.\n");
         return 1;
     }
 

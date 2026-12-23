@@ -2,7 +2,7 @@
 
 > How the C HTTP server works, how to use it and how the JSON API is organised.
 >
-> **Version:** 3.0 · **Language:** English (UK) · **Other reports:** [Code](Code.md) · [Claude Code](Claude-Code.md) · [Vercel](Vercel.md)
+> **Version:** 3.0 · **Language:** English (UK) · **Other reports:** [Code](Code.md) · [Claude Code](Claude-Code.md) · [Vercel](Vercel.md) · [Audit](Audit.md)
 
 ---
 
@@ -25,7 +25,7 @@
 
 ## 1. Overview
 
-CrackLab has a **minimal HTTP/1.1 server written from scratch in C**, in `CrackLab/Http.c` (342 lines). It uses no web-server library: only **POSIX sockets** and **pthreads**.
+CrackLab has a **minimal HTTP/1.1 server written from scratch in C**, in `CrackLab/Http.c` (424 lines). It uses no web-server library: only **POSIX sockets** and **pthreads**.
 
 | Feature | Choice |
 |---|---|
@@ -59,10 +59,12 @@ sequenceDiagram
     C->>L: connects (TCP)
     L->>L: accept()
     alt 64 connections already active
-        L-->>C: 503 {"erro":"ocupado"}
+        L->>T: short thread, only to say so (up to 32 at once)
+        T-->>C: 503 {"erro":"ocupado"}
     else a slot is free
         L->>T: pthread_create (detached, 512 KiB stack)
-        T->>T: reads the header up to "\r\n\r\n" (max 8 KiB, waits max 10 s)
+        Note over C,T: 10 s deadline for the whole request to arrive
+        T->>T: reads the header up to "\r\n\r\n" (max 8 KiB)
         T->>T: reads method, path and query string
         T->>T: reads Content-Length and the body (max 64 KiB)
         alt path starts with /api/
@@ -73,10 +75,14 @@ sequenceDiagram
         else GET for a file
             T->>T: validates the path and reads the file from web/
         end
-        T-->>C: response + security headers
-        T->>T: close() and frees the slot
+        T-->>C: response + security headers (up to 30 s per part)
+        T->>T: wipes the request buffer, close() and frees the slot
     end
 ```
+
+**Deadlines.** Each deadline covers the whole step and uses the monotonic clock. Receiving or sending one more byte does not renew it, so a slow client cannot hold a slot forever. Sockets are non-blocking: `poll()` waits until the deadline, and partial sends, `EINTR` and a `send()` that returns 0 are handled in `enviar_tudo`.
+
+**Slots.** Every connection ends in `encerrar()`, which closes the socket and returns the slot, even when memory runs out or the thread cannot be created. With no free descriptors, the main loop waits 100 ms and tries again.
 
 Structures passed between the server and the API (`Http.h`; `Requisicao` = request, `Resposta` = response):
 
@@ -107,11 +113,13 @@ typedef struct {
 | Body size | 64 KiB | `HTTP_MAX_CORPO` | `413 {"erro":"corpo_grande"}` |
 | Static file size | 8 MiB | `MAX_ARQUIVO` | `404` |
 | Concurrent connections | 64 | `MAX_CONEXOES` | `503 {"erro":"ocupado"}` |
+| 503 notices at the same time | 32 | `MAX_RECUSAS` | The notice goes out without waiting for the client to finish sending, and may get lost |
 | `listen()` backlog | 32 | — | The system refuses new connections |
-| Waiting for data | 10 s | `SO_RCVTIMEO` | The connection is closed |
+| Receiving the whole request | 10 s | `PRAZO_PEDIDO` | `408 {"erro":"tempo"}` and the connection is closed |
+| Sending each part of the response (header, body) | 30 s | `PRAZO_ENVIO` | The connection is closed |
 | Stack per thread | 512 KiB | `pthread_attr_setstacksize` | — |
 | Path length | 255 characters | `Requisicao.caminho` | `404 {"erro":"caminho"}` |
-| Match sessions | 512 | `MAX_SESSOES` (`Api.c`) | The least recently used session is reused |
+| Open matches | 4,096 | `MAX_SESSOES` (`Api.c`) | The oldest finished match, or the oldest idle for over 5 minutes, goes. If all are in use: `503 {"erro":"lotado"}` |
 | Session expiry | 1 hour unused | `SESSAO_EXPIRA_S` (`Api.c`) | `404 {"erro":"sessao"}` |
 
 ---
@@ -184,7 +192,7 @@ The mode depends on the address given with `--host`.
 | How to enable | Default (`--host 127.0.0.1`) | `--host 0.0.0.0` (used in Docker / Render) |
 | Who can connect | This computer only | Anyone on the internet |
 | `Host` header check | ✅ Only `127.0.0.1:port` or `localhost:port` | ❌ Off (the domain comes from the Vercel / Render proxy) |
-| History on disk | ✅ `cracklab_historico.txt` | ❌ Nothing is written to disk |
+| History on disk | ✅ `cracklab_historico.txt`, switching files every 1 MiB | ❌ Nothing is written to disk |
 | Scoreboard shown | In the browser | In the browser |
 | Port | `--porta` or `PORT` (default 8080) | `PORT` set by the host |
 
@@ -211,10 +219,13 @@ Abra no navegador:  http://0.0.0.0:10000
 | **DNS rebinding** (a malicious site points its own domain at `127.0.0.1` and calls the local API) | In local mode, only `Host: 127.0.0.1:port` or `localhost:port` are accepted → `403 {"erro":"host"}` | `host_permitido` |
 | **CSRF** (another site makes the browser send a POST to the API) | Every POST needs `Content-Type: application/json`. That type forces the browser to send a CORS preflight, which this server never approves → `415 {"erro":"content_type"}` | `atender` |
 | **Path traversal** | `caminho_seguro` (section 5) | `servir_arquivo` |
-| **Exhausting memory or threads** | Limits on header, body, connections, sessions and waiting time (section 3) | `atender`, `http_servir` |
+| **Exhausting memory or threads** | Limits on header, body, connections and matches (section 3) | `atender`, `http_servir` |
+| **Slow clients** (slowloris: they send or read one byte at a time to hold the connections) | Total deadline of 10 s to receive and 30 s to send each part (section 2) | `receber`, `enviar_tudo` |
+| **Taking another player's slot** | A match in progress, used in the last 5 minutes, is never wiped | `sessao_nova` |
 | **Cheating in a match** | Secrets stay on the server; deadlines are measured on the server with a monotonic clock; a late move counts as time up | `Api.c` |
-| **Guessing another player's session** | 128-bit id from `/dev/urandom` | `sessao_nova` |
-| **Passwords in memory** | `hash_apagar` overwrites passwords and discarded sessions | `Hash.c`, `Api.c` |
+| **Finding the impostor in the Network tab** | Lines sent as neutral codes, options identified only by their position on the screen | `json_fala` |
+| **Guessing another player's session** | 128-bit id from `getentropy()`. Without the secure generator, the match is refused | `sessao_nova` |
+| **Passwords in memory** | `hash_apagar` overwrites every request buffer, the copies of the password and discarded sessions | `Http.c`, `Api.c`, `ForcaBruta.c` |
 | **Dropped connection** | `MSG_NOSIGNAL` and `SIGPIPE` ignored: the server does not crash if the client hangs up mid-response | `enviar_tudo`, `http_servir` |
 | **XSS** | The CSP only allows scripts from the site itself; the interface builds elements with `textContent`, never `innerHTML` with data | `Http.c`, `ui.js` |
 
@@ -224,10 +235,10 @@ Abra no navegador:  http://0.0.0.0:10000
 
 | Option | Effect | Default |
 |---|---|---|
-| `--porta N` | Listening port (*porta* = port) | `8080` (or the `PORT` variable) |
+| `--porta N` | Listening port (*porta* = port), from 1 to 65535. Digits only: `80abc`, `+80` and ` 80` are refused | `8080` (or the `PORT` variable) |
 | `--web FOLDER` | Folder containing `index.html` | Looks in `web`, `CrackLab/web`, `../web`… |
 | `--host ADDRESS` | Listening address (`0.0.0.0` turns on public mode) | `127.0.0.1` |
-| `PORT` variable | Port, if `--porta` is not given | — |
+| `PORT` variable | Port, if `--porta` is not given. Same rule | — |
 
 ```bash
 ./build/cracklab
@@ -283,6 +294,8 @@ All responses are JSON. `POST` requests need `Content-Type: application/json`. W
 
 ### 10.5 Social engineering (`se`)
 
+Each line comes as a code (`se.c.7600bde7`), and its text is in the language files under that same code ([code report](Code.md#54-social-engineering)). `slot` is the option's position on the screen, from 0 to 2.
+
 | Method | Route | Body / parameters | What it does |
 |---|---|---|---|
 | `POST` | `/api/se/vitima/iniciar` | `usuario`, `dificuldade` | Contacts, checks and lives |
@@ -317,12 +330,14 @@ Errors always come as `{"erro":"code"}`.
 | 404 | `sessao` | Session missing, expired or already finished |
 | 404 | `caminho` | Path too long |
 | 405 | `metodo` | Method other than GET/POST on the API |
+| 408 | `tempo` | The whole request did not arrive within 10 s |
 | 409 | `ja_enviada`, `ja_jogado` | Repeated action in a match that only allows one |
-| 409 | `invalido`, `sem_verificacao` | Action not allowed in the match's current state |
+| 409 | `invalido`, `sem_verificacao` | Action not allowed in the match's current state, or `slot` outside 0 to 2 |
 | 413 | `cabecalho_grande`, `corpo_grande` | Limits from section 3 |
 | 415 | `content_type` | POST without `Content-Type: application/json` |
-| 500 | `sem_resposta` | Internal failure while building the response |
+| 500 | `sem_resposta` | Internal failure: out of memory, or the random number generator did not answer |
 | 503 | `ocupado` | 64 connections already active |
+| 503 | `lotado` | 4,096 matches open, all used within the last 5 minutes |
 
 ---
 

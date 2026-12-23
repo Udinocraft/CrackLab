@@ -2,7 +2,7 @@
 
 > Documentação técnica do código-fonte do CrackLab: back-end em C, interface web (HTML, CSS e JavaScript), protocolo entre os dois, compilação e testes.
 >
-> **Versão:** 3.0 · **Idioma:** Português (Brasil) · **Outros relatórios:** [Claude Code](Claude-Code.md) · [HTTP](HTTP.md) · [Vercel](Vercel.md)
+> **Versão:** 3.0 · **Idioma:** Português (Brasil) · **Outros relatórios:** [Claude Code](Claude-Code.md) · [HTTP](HTTP.md) · [Vercel](Vercel.md) · [Auditoria](Auditoria.md)
 
 ---
 
@@ -31,11 +31,11 @@ A versão 3.0 trocou a interface de terminal das versões 1.x e 2.x por uma **in
 |---|---|
 | Linguagem do back-end | C11 (POSIX: sockets e pthreads) |
 | Linguagem do front-end | HTML5, CSS3 e JavaScript (módulos ES, sem framework e sem etapa de build) |
-| Código C próprio | 4.236 linhas em 27 arquivos (`.c` e `.h`) |
-| JavaScript | 2.630 linhas em 11 módulos |
+| Código C próprio | 4.648 linhas em 29 arquivos (`.c` e `.h`) |
+| JavaScript | 2.683 linhas em 11 módulos |
 | CSS | 499 linhas |
 | Biblioteca de terceiros | Implementação de referência do Argon2 (CC0 / Apache 2.0), em `third_party/argon2/` |
-| Idiomas | 16, com 814 chaves de texto por idioma completo |
+| Idiomas | 16, com 817 chaves de texto por idioma completo |
 | Dependências em tempo de execução | Nenhuma além da libc e das pthreads |
 
 <p align="center"><img src="../../assets/docs/pt-BR/inicio.png" alt="Tela inicial do CrackLab com a escolha entre Vítima e Invasor" width="800"></p>
@@ -63,7 +63,7 @@ flowchart LR
         API["Api.c<br/>rotas /api/... e sessões"]
         SIM["ForcaBruta.c · SqlSim.c<br/>DosSim.c · EngSocial.c"]
         HASH["Hash.c (Argon2id)<br/>Sha256.c (comparação)"]
-        AUX["Json.c · Config.c<br/>Aleatorio.c · Placar.c"]
+        AUX["Json.c · Utf8.c · Config.c<br/>Aleatorio.c · Placar.c"]
         HTTP --> API --> SIM --> HASH
         API --> AUX
     end
@@ -77,7 +77,7 @@ flowchart LR
 |---|---|
 | **O servidor é a fonte da verdade** | O front-end envia escolhas (ids de defesas, técnicas, opções) e recebe resultados. Ele nunca decide quem venceu. |
 | **Segredos ficam no servidor** | `FbInvasor.senha`, `SqlInvasor.defesas` e `SeVitima.impostor` só são enviados no JSON quando `fim` é verdadeiro. |
-| **Textos ficam no navegador** | O C devolve **chaves** (ex.: `se.v.imp.irmao.1.o`) e números; a interface traduz para o idioma escolhido. |
+| **Textos ficam no navegador** | O C devolve **chaves** (ex.: `sq.t.3`) e números; a interface traduz para o idioma escolhido. As falas da engenharia social vão em código neutro ([seção 5.4](#54-engenharia-social)). |
 | **Tudo é simulação** | Força bruta é uma estimativa matemática; SQL injection é uma tabela de técnicas × defesas; DoS é um modelo de carga × capacidade; engenharia social é um roteiro de conversa. |
 | **Sem dependências pesadas** | O servidor HTTP, o JSON e o SHA-256 foram escritos do zero. Só o Argon2 vem de uma biblioteca de referência. |
 
@@ -100,17 +100,18 @@ CrackLab/                       (raiz do repositório)
     ├── Http.c / .h             Servidor HTTP/1.1
     ├── Api.c / .h              Rotas /api/... e sessões das partidas
     ├── Json.c / .h             Escrita e leitura de JSON
+    ├── Utf8.c / .h             Leitura e escrita de caracteres Unicode em UTF-8
     ├── Config.c / .h           Dificuldades e tempos
     ├── Placar.c / .h           Histórico local (cracklab_historico.txt)
     ├── Hash.c / .h             Argon2id
     ├── Sha256.c / .h           SHA-256 (só para comparação)
-    ├── Aleatorio.c / .h        Números aleatórios de /dev/urandom
+    ├── Aleatorio.c / .h        Números aleatórios do sistema (getentropy)
     ├── ForcaBruta.c / .h       Análise de senha e simulação do ataque
     ├── SqlSim.c / .h           SQL injection: técnicas × defesas
     ├── DosSim.c / .h           DoS: modelo de carga × capacidade
     ├── EngSocial.c / .h        Engenharia social: conversas, impostor e suspeita
     ├── AdminSim.c / .h         Lado Administrador: orçamento, compras e ataques bot × bot
-    ├── tests/                  Testes da API em Python (unittest, sem dependências)
+    ├── tests/                  Testes em Python (unittest) e em C, sem dependências
     ├── third_party/argon2/     Argon2 (referência) + BLAKE2b
     └── web/
         ├── index.html          Página única (inclui metadados de SEO)
@@ -132,20 +133,21 @@ CrackLab/                       (raiz do repositório)
 
 | Arquivo | Linhas (.c) | Responsabilidade | Funções principais |
 |---|---:|---|---|
-| `Servidor.c` | 96 | Ponto de entrada. Lê `--porta`, `--web`, `--host` e a variável `PORT`, mede a velocidade do Argon2id e inicia o servidor. | `main`, `achar_pasta_web` |
-| `Http.c` | 342 | Servidor HTTP/1.1: aceita conexões, lê a requisição, serve arquivos de `web/` e repassa `/api/...` para a API. Detalhes no [relatório HTTP](HTTP.md). | `http_servir`, `atender`, `servir_arquivo`, `caminho_seguro`, `host_permitido` |
-| `Api.c` | 1171 | Roteador da API, tabela de sessões, prazos e serialização das respostas. | `api_tratar`, `sessao_nova`, `sessao_achar`, `escrever_fim`, `rota_*` |
-| `Json.c` | 238 | Escrita de JSON num buffer que cresce sozinho e leitura de campos do objeto raiz. | `json_abre_obj`, `json_str`, `json_ler_str`, `json_ler_arr_int` |
+| `Servidor.c` | 116 | Ponto de entrada. Lê `--porta`, `--web`, `--host` e a variável `PORT`, confere o gerador de números aleatórios, mede a velocidade do Argon2id e inicia o servidor. | `main`, `ler_porta`, `achar_pasta_web` |
+| `Http.c` | 424 | Servidor HTTP/1.1: aceita conexões, lê a requisição dentro de um prazo, serve arquivos de `web/` e repassa `/api/...` para a API. Detalhes no [relatório HTTP](HTTP.md). | `http_servir`, `atender`, `receber`, `enviar_tudo`, `servir_arquivo`, `caminho_seguro`, `host_permitido` |
+| `Api.c` | 1244 | Roteador da API, tabela de sessões, prazos e serialização das respostas. | `api_tratar`, `sessao_nova`, `sessao_achar`, `escrever_fim`, `rota_*` |
+| `Json.c` | 254 | Escrita de JSON num buffer que cresce sozinho e leitura de campos do objeto raiz. Textos longos são cortados entre caracteres. | `json_abre_obj`, `json_str`, `json_ler_str`, `json_ler_arr_int` |
+| `Utf8.c` | 33 | Lê e escreve um caractere Unicode em UTF-8; o que não é válido vira `U+FFFD`. | `utf8_ler`, `utf8_escrever` |
 | `Config.c` | 33 | Tabela de dificuldades. | `config_tempo_de`, `config_validar`, `config_mostrar_indicador_forca` |
-| `Hash.c` | 41 | Argon2id com salt aleatório e comparação em tempo constante. | `hash_criar`, `hash_verificar`, `hash_apagar` |
+| `Hash.c` | 37 | Argon2id com salt aleatório e comparação em tempo constante. | `hash_criar`, `hash_verificar`, `hash_apagar` |
 | `Sha256.c` | 136 | SHA-256 (FIPS 180-4) escrito do zero, usado só para medir a velocidade de um hash "rápido". | `sha256` |
-| `Aleatorio.c` | 39 | Bytes e inteiros aleatórios lidos de `/dev/urandom` (seguros entre threads). | `aleatorio_bytes`, `aleatorio_int`, `aleatorio_real` |
-| `ForcaBruta.c` | 344 | Análise de senha, medição de taxas e simulação do ataque. | `fb_analisar`, `fb_simular`, `fb_avaliar_plano`, `fb_gerar_senha_bot` |
+| `Aleatorio.c` | 31 | Bytes e inteiros aleatórios do gerador seguro do sistema (`getentropy`). Se ele falhar, nada inseguro entra no lugar. | `aleatorio_bytes`, `aleatorio_int`, `aleatorio_real` |
+| `ForcaBruta.c` | 493 | Análise de senha em qualquer alfabeto, lista de senhas comuns, medição de taxas e simulação do ataque. | `fb_analisar`, `fb_simular`, `fb_avaliar_plano`, `fb_gerar_senha_bot` |
 | `SqlSim.c` | 179 | Jogo de estratégia do SQL injection. | `sq_vitima_rodada`, `sq_invasor_agir`, `sq_bloqueia` |
 | `DosSim.c` | 216 | Simulação de ondas de carga. | `ds_vitima_onda`, `ds_invasor_onda`, `ds_rodar_onda`, `ds_distribuir_ataque`, `ds_vetor_mais_aberto` |
 | `EngSocial.c` | 193 | Regras das conversas, impostor, verificações e suspeita. | `se_vitima_responder`, `se_vitima_denunciar`, `se_invasor_responder` |
 | `AdminSim.c` | 306 | Lado Administrador: adequação de cada linguagem a cada site, orçamento, compra de defesas e os ataques do bot, reaproveitando as regras dos outros módulos. | `ad_jogar`, `ad_config_valida`, `ad_adequacao`, `ad_traco`, `ad_custo` |
-| `Placar.c` | 35 | Acrescenta uma linha por partida em `cracklab_historico.txt` (só no modo local). | `placar_registrar` |
+| `Placar.c` | 45 | Acrescenta uma linha por partida em `cracklab_historico.txt` e troca de arquivo a cada 1 MiB (só no modo local). | `placar_registrar` |
 
 ### 4.2 Inicialização
 
@@ -159,6 +161,7 @@ sequenceDiagram
     SO->>M: ./cracklab [--host] [--porta] [--web]
     M->>M: lê PORT (variável de ambiente) e argumentos
     M->>M: procura a pasta web/ (index.html)
+    M->>M: confere o gerador de números aleatórios (sem ele, não inicia)
     M->>FB: fb_medir_taxas()
     FB-->>M: Argon2id/s e SHA-256/s desta máquina
     M->>A: api_iniciar(salvarHistorico = host é 127.0.0.1)
@@ -180,7 +183,7 @@ typedef struct {
     Dificuldade dif;         /* escolhida pelo jogador nesta partida */
     double ultimoUso;
     double prazo;            /* fim da decisão atual (relógio monotônico) */
-    char usuario[64];
+    char usuario[TAM_USUARIO];  /* 128 bytes: 40 letras de qualquer alfabeto */
     int registrada;
     unsigned int semente2fa;
     union { FbVitima fbv; FbInvasor fbi; SqlVitima sqv; SqlInvasor sqi;
@@ -190,11 +193,12 @@ typedef struct {
 
 | Parâmetro | Valor | Onde |
 |---|---|---|
-| Máximo de sessões simultâneas | 512 | `MAX_SESSOES` em `Api.c` |
+| Máximo de sessões simultâneas | 4.096 | `MAX_SESSOES` em `Api.c` |
 | Expiração por inatividade | 3.600 s (1 hora) | `SESSAO_EXPIRA_S` |
-| Tabela cheia | A sessão usada há mais tempo é reaproveitada | `sessao_nova` |
-| Id da sessão | 16 bytes de `/dev/urandom` → 32 caracteres hexadecimais | `sessao_nova` |
-| Concorrência | Um `pthread_mutex_t` protege toda a tabela | `g_trava` |
+| Tabela cheia | Sai a partida mais antiga entre as que já acabaram ou, se não houver, entre as paradas há mais de 5 minutos | `sessao_nova`, `SESSAO_EM_USO_S` |
+| Todas em uso | Ninguém perde a partida: quem chega recebe `503 {"erro":"lotado"}` | `sessao_nova` |
+| Id da sessão | 16 bytes de `getentropy()` → 32 caracteres hexadecimais | `sessao_nova` |
+| Concorrência | Um `pthread_mutex_t` protege toda a tabela. O Argon2id e a partida do Administrador são calculados com ele aberto | `g_trava` |
 | Prazo de cada decisão | `agora() + tempo da dificuldade + 1,5 s de folga` | `definir_prazo`, `FOLGA_PRAZO` |
 | Limpeza | Ao reaproveitar uma vaga, a estrutura inteira é apagada com `hash_apagar` | `sessao_nova` |
 
@@ -239,8 +243,9 @@ O jogo usa parâmetros mais leves para a partida durar segundos, mas a tela de r
 
 Outros cuidados em `Hash.c`:
 
+- `hash_criar` faz **uma** derivação e tira dela os dois formatos: os bytes e o texto `$argon2id$…`. Sem um salt seguro ele devolve erro, e a partida não começa.
 - `hash_verificar` compara o resultado em **tempo constante**, para não vazar quantos bytes coincidiram.
-- `hash_apagar` sobrescreve senhas na memória de um jeito que o compilador não pode remover.
+- `hash_apagar` sobrescreve senhas na memória de um jeito que o compilador não pode remover. O servidor apaga o buffer de cada pedido recebido e todas as cópias da senha digitada.
 
 ### 4.6 Fim de partida e placar
 
@@ -285,6 +290,8 @@ v3|1797031937|1|1|3|0|0|0.0000|-
 └─ versão do formato
 ```
 
+Ao chegar a 1 MiB (umas 20 mil partidas), o arquivo vira `cracklab_historico.1.txt`, no lugar do anterior, e outro começa vazio. Os dois juntos ficam em torno de 2 MiB, no máximo.
+
 No Administrador a linha usa `modo` 2, o primeiro ataque escolhido, dificuldade -1, "jogador venceu" = acertou a aposta (-1 sem aposta) e, em pontos, o orçamento gasto pela vítima.
 
 ---
@@ -308,12 +315,14 @@ No Administrador a linha usa `modo` 2, o primeiro ataque escolhido, dificuldade 
 </tr>
 </table>
 
-**Análise da senha (`fb_analisar`):**
+**Análise da senha (`fb_analisar`).** A conta é feita em caracteres Unicode, não em bytes: uma letra russa ocupa 2 bytes, uma japonesa 3 e um emoji 4, e cada um vale um caractere.
 
 | Etapa | O que faz |
 |---|---|
-| Classes | Detecta minúsculas (26), maiúsculas (26), dígitos (10) e símbolos (33). O alfabeto é a soma das classes presentes. |
-| Padrões fracos | Repetição (`aaaa`), sequência (`abcd`, `1234`, `9876`), linhas do teclado (`qwerty`, `asdf`), só dígitos. Cada padrão reduz as combinações efetivas. |
+| Classes | Detecta minúsculas (26), maiúsculas (26), dígitos (10) e símbolos (33), no alfabeto latino e no cirílico. Letras acentuadas e de alfabetos sem maiúsculas, como o árabe, contam como símbolo. O alfabeto é a soma das classes presentes. |
+| Alfabetos grandes | Somam ao alfabeto: hiragana e katakana (83 cada), ideogramas (2.000), sílabas coreanas (2.000) e emojis (1.000). São os caracteres de uso comum, que um ataque testaria primeiro. |
+| Padrões fracos | Repetição (`aaaa`), sequência (`abcd`, `1234`, `9876`, `абвг`, `あいうえ`), linhas do teclado (`qwerty`, `asdf`, `йцукен`), só dígitos. Cada padrão reduz as combinações efetivas. |
+| Senha comum | Compara com uma lista das 122 senhas mais usadas. Reconhece maiúsculas, acentos, trocas (`P@ssw0rd`), repetição (`senhasenha`) e números ou símbolos em volta (`Password2024!`). A lista toda vale umas 10 mil tentativas; cada enfeite multiplica por 10, no máximo. |
 | Combinações | `alfabeto ^ comprimento`, ajustado pelos padrões, guardado em `log10` para não estourar `double`. |
 | Entropia | `log2` das combinações efetivas, em bits. |
 | Pontuação | 0 a 6 (barra de força) e classificação fraca / média / forte. |
@@ -441,6 +450,14 @@ Conversas por mensagens com opções de resposta. **Não há cronômetro.**
 | Vazou informações demais | ❌ Perdeu |
 | Denunciou contatos verdadeiros demais | ❌ Perdeu |
 
+**Falas em código.** A chave interna de uma fala diz de quem ela é: `se.v.imp.irmao.1.o` é a segunda mensagem do impostor que se passa pelo irmão. Por isso a API manda, e os arquivos de idioma usam, só um código: `se.c.7600bde7`, o FNV-1a de 32 bits da chave. Cada opção de resposta é identificada pela posição na tela (`slot`, de 0 a 2), que o servidor sorteia. Quem é o impostor só sai no fim da partida ou quando o jogador gasta uma verificação nele.
+
+Para traduzir ou revisar as falas, esta listagem mostra o código, a chave interna e o texto lado a lado:
+
+```bash
+python3 CrackLab/tests/conversas.py pt-BR
+```
+
 **Invasor:** os papéis se invertem. O jogador escolhe um disfarce (primo, suporte do site ou colega de trabalho) e, a cada mensagem, a opção que levanta menos suspeita. No fim, o jogo mostra os **sinais de alerta** que o jogador deixou.
 
 | Regra | Easy | Ok | Hard | Ultra Hard |
@@ -499,16 +516,16 @@ O invasor vence se pelo menos um ataque passar. A rota `GET /api/adm/catalogo` e
 
 | Arquivo | Linhas | Responsabilidade |
 |---|---:|---|
-| `js/app.js` | 356 | Menu inicial, escolha de modo, configurações, tela de placar, inicialização e espera pelo servidor |
+| `js/app.js` | 369 | Menu inicial, escolha de modo, configurações, tela de placar, inicialização, espera pelo servidor e avisos de erro |
 | `js/api.js` | 32 | Cliente da API: `api.get` e `api.post` (JSON), classe `ErroApi` |
 | `js/ui.js` | 89 | Utilidades de DOM: `el`, `svg`, `limpar`, `icone`, cronômetro `Relogio`, `reduzMovimento` |
-| `js/i18n.js` | 106 | Carrega idiomas, traduz chaves (`t`), formata números, potências e tempos |
+| `js/i18n.js` | 114 | Carrega idiomas, traduz chaves (`t`), formata números, potências e tempos |
 | `js/placar.js` | 94 | Placar do jogador no `localStorage` |
-| `js/modos/forca.js` | 370 | Força bruta (Vítima e Invasor) |
-| `js/modos/sqli.js` | 226 | SQL injection |
-| `js/modos/dos.js` | 266 | DoS, incluindo o gráfico de carga em SVG |
-| `js/modos/social.js` | 339 | Engenharia social, incluindo o celular com conversas |
-| `js/modos/admin.js` | 533 | Lado Administrador: tela de configuração e a animação da partida (editor, terminal, gráfico do DoS e celulares) |
+| `js/modos/forca.js` | 377 | Força bruta (Vítima e Invasor) |
+| `js/modos/sqli.js` | 231 | SQL injection |
+| `js/modos/dos.js` | 273 | DoS, incluindo o gráfico de carga em SVG |
+| `js/modos/social.js` | 352 | Engenharia social, incluindo o celular com conversas |
+| `js/modos/admin.js` | 538 | Lado Administrador: tela de configuração e a animação da partida (editor, terminal, gráfico do DoS e celulares) |
 | `js/modos/admin-codigo.js` | 214 | Trechos de código da rota de login em cada uma das 9 linguagens, mostrados no editor da vítima |
 
 ### 6.3 Inicialização da interface
@@ -577,11 +594,22 @@ Cada modo exporta `iniciar(ctx)`. O objeto `ctx` é montado por `jogar()` em `ap
 | Direção do texto | Árabe usa `dir="rtl"` automaticamente |
 | Idioma da página | `<html lang>` acompanha o idioma escolhido |
 
+### 6.7 Quando uma ação falha
+
+Cada modo destrava a própria tela, com a senha digitada de volta no campo, e o topo da página mostra o aviso:
+
+| Resposta do servidor | Aviso |
+|---|---|
+| Nenhuma | Não foi possível falar com o servidor |
+| `503 lotado` ou `503 ocupado` | O servidor está cheio agora |
+| `404 sessao` | Esta partida não existe mais no servidor |
+| Outro erro | Algo deu errado nessa ação |
+
 ---
 
 ## 7. Idiomas (i18n)
 
-Cada idioma é um arquivo JSON plano (`chave → texto`) em `web/i18n/`. As chaves de texto vêm do C (ex.: `sq.t.3`) ou do próprio front-end.
+Cada idioma é um arquivo JSON plano (`chave → texto`) em `web/i18n/`. As chaves de texto vêm do C (ex.: `sq.t.3`) ou do próprio front-end. As falas da engenharia social usam códigos (`se.c.…`), explicados na [seção 5.4](#54-engenharia-social).
 
 | Código | Idioma | Tipo |
 |---|---|---|
@@ -599,6 +627,7 @@ Cada idioma é um arquivo JSON plano (`chave → texto`) em `web/i18n/`. As chav
 |---|---|
 | Variantes | O arquivo declara `"_base": "pt-BR"` e só traz as chaves que mudam |
 | Chave faltando | Cai no inglês (`en-US`) |
+| Falas de um servidor anterior | `t()` também entende as chaves internas que ele manda: calcula o código e acha o texto |
 | Variáveis | `{n}`, `{s}` etc. são substituídas por `t(chave, params)`; precisam ser as mesmas do `pt-BR` |
 | Números | `fmtNum` usa `Intl.NumberFormat` do idioma; potências grandes aparecem como `6,6 × 10¹⁸` |
 
@@ -624,12 +653,35 @@ O `CMakeLists.txt` compila com `-Wall -Wextra` e não gera avisos. As opções d
 | Compilação | CMake com `-Wall -Wextra` | Sem avisos |
 | Todos os modos, nos dois lados | Script Playwright que joga partidas inteiras clicando em opções aleatórias, em vários idiomas e dificuldades | Partidas terminam, sem erros no console; placar atualizado |
 | Dificuldade por partida | Pedido com `"dificuldade": 3` | Servidor responde `"tempo": 3` |
-| Arquivos de idioma | Script que confere chaves faltando, chaves extras e variáveis diferentes do `pt-BR` | 16 arquivos válidos |
+| Arquivos de idioma | `test_interface.py` confere chaves faltando, chaves extras e variáveis diferentes do `pt-BR` | 16 arquivos válidos |
 | Container | `docker build` + `docker run -e PORT=10000` | Servidor sobe e responde |
 | Ponta a ponta na internet | `GET https://cracklab-two.vercel.app/api/estado` | Resposta vinda do Render (`x-render-origin-server: Render`) |
 | Proteção do modo local | Pedido com `Host: evil.com` | `403` |
-| Testes da API | `python3 -m unittest discover -s CrackLab/tests` (sobe o servidor e chama as rotas): respostas da engenharia social por opção e o lado Administrador (configuração inválida, vencedor e aposta, coerência das conversas, chaves de texto, efeito da linguagem, 2FA, catálogo, textos em todos os idiomas) | Todos passam |
 | Lado Administrador no navegador | Playwright: partida animada em pt-BR com aposta, árabe com movimento reduzido, tela de 390 px, sair no meio da animação e placar antigo no `localStorage` | Sem erros no console; nada fica rodando depois de sair |
+
+### 9.1 Testes automáticos
+
+Com o servidor compilado em `build/` (seção 8):
+
+```bash
+python3 -m unittest discover -s CrackLab/tests
+```
+
+São 54 testes. Eles sobem o servidor numa porta livre, numa pasta temporária, e não precisam de nenhum pacote além do Python 3. Os programas em C são compilados na hora, com AddressSanitizer e UBSan quando o compilador tem os dois. O que a máquina não tiver (compilador C, Node 22, Linux) é pulado, com o motivo.
+
+| Arquivo | O que confere |
+|---|---|
+| `test_unidades.py` | Roda os programas de `tests/c/`: UTF-8, JSON, sorteio, hash, SHA-256, análise de senha, partidas (vagas, trava, jogos inteiros nos 4 níveis) e HTTP (prazos, envios parciais, vagas) |
+| `test_engsocial.py` | Respostas de cada opção, impostor em segredo, códigos das falas em todos os idiomas |
+| `test_admin.py` | Lado Administrador: configuração inválida, vencedor, aposta, conversas, linguagem, 2FA, catálogo |
+| `test_falhas.py` | Memória, threads, sorteio seguro ou descritores que falham; clientes lentos |
+| `test_memoria.py` | Procura na memória do servidor a senha que acabou de ser digitada |
+| `test_texto.py` | Emojis escapados, nomes longos em vários alfabetos, bytes inválidos |
+| `test_placar.py` | Troca de arquivo do histórico sem perder partidas |
+| `test_porta.py` | Portas aceitas e recusadas, `--porta` e `PORT` |
+| `test_interface.py` | Textos usados pela tela, etiquetas de senha, compatibilidade com um servidor anterior |
+
+Os resultados da última auditoria, com carga, analisadores de memória e de threads e entradas aleatórias, estão no [relatório da auditoria](Auditoria.md#6-testes).
 
 ---
 
@@ -640,6 +692,10 @@ O `CMakeLists.txt` compila com `-Wall -Wextra` e não gera avisos. As opções d
 | Sessões ficam só na memória | Reiniciar o servidor encerra as partidas em andamento |
 | Um único processo | Não dá para rodar várias cópias do servidor atrás de um balanceador sem compartilhar sessões |
 | Placar no navegador | Limpar os dados do navegador apaga o placar; não há conta de usuário nem ranking global |
-| Sem limite por IP | Há limite de conexões simultâneas (64) e de sessões (512), mas não por pessoa |
+| Sem limite por IP | Há limite de conexões simultâneas (64) e de partidas (4.096), mas não por pessoa. Alguém que abra 4.096 partidas de uma vez ainda impede novas por até 5 minutos |
+| Código aberto | Quem lê o código-fonte consegue recalcular os códigos das falas da engenharia social, e o texto da conversa já dá pistas. Os códigos tiram a resposta da rede; não são criptografia |
+| Senhas comuns | A lista tem 122 senhas, quase todas no alfabeto latino |
+| Sem HTTPS próprio | Na internet, o HTTPS vem do proxy da hospedagem |
+| macOS | Ainda não foi testado; os testes só rodaram no Linux |
 | Simulações simplificadas | Os números ensinam a ordem de grandeza, não reproduzem ataques reais |
 | Traduções feitas com IA | Os 15 idiomas além do português foram traduzidos pelo agente de IA e merecem revisão de falantes nativos |
