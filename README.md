@@ -1,7 +1,5 @@
-# 🔐 CrackLab
-
 <p align="center">
-  <img src="assets/cracklab_logo_transp.png" alt="CrackLab Symbol" width="240">
+  <img src="assets/cracklab_banner.webp" alt="CrackLab, Cyber Security Toolkit: crocodilo de capuz no computador, com os modos Bruteforce Tool, SQL Injection, Engenharia Social e DoS" width="560">
 </p>
 
 <h1 align="center">CrackLab</h1>
@@ -72,7 +70,7 @@ Vítima e Invasor têm os mesmos quatro modos: **Força bruta**, **SQL injection
 | Interface de terminal | Interface web, ligada ao back-end em C por uma API JSON local |
 | SHA-256 para guardar a senha | **Argon2id** com salt aleatório (SHA-256 fica só como comparação) |
 | Um modo (força bruta) | Quatro modos: força bruta, SQL injection, DoS e engenharia social |
-| Vítima e Cracker | Vítima e Invasor, com os quatro modos em cada lado |
+| Vítima e Cracker | Vítima e Invasor, com os quatro modos em cada lado, e **Administrador**, que assiste bot contra bot |
 | 14 idiomas | 16 idiomas: entraram **árabe** (com layout da direita para a esquerda) e **espanhol latino-americano** |
 | Menu numérico | Menu de configurações com dificuldade, idioma e nome do jogador |
 
@@ -159,7 +157,7 @@ Os textos ficam em `CrackLab/web/i18n/*.json`. Variantes regionais (pt-PT, en-GB
 ## 📸 Capturas de tela
 
 <p align="center">
-  <img src="assets/web_inicio.png" alt="Tela inicial: escolha entre Vítima e Invasor" width="800">
+  <img src="assets/web_inicio.png" alt="Tela inicial: escolha entre Vítima, Invasor e Administrador" width="800">
 </p>
 <p align="center"><em>Tela inicial: escolha o lado. O cabo de guerra no topo mostra o placar.</em></p>
 
@@ -167,6 +165,11 @@ Os textos ficam em `CrackLab/web/i18n/*.json`. Variantes regionais (pt-PT, en-GB
   <img src="assets/web_forca_bruta.png" alt="Força bruta, lado Vítima: resultado com comparação entre Argon2id e SHA-256" width="800">
 </p>
 <p align="center"><em>Força bruta (Vítima): a senha guardada como Argon2id e a comparação com SHA-256.</em></p>
+
+<p align="center">
+  <img src="assets/web_sqli.png" alt="SQL injection, lado Vítima: defesas do banco de dados e registro dos ataques" width="800">
+</p>
+<p align="center"><em>SQL injection (Vítima): defesas à venda, integridade dos dados e o que cada ataque conseguiu.</em></p>
 
 <p align="center">
   <img src="assets/web_engenharia_social.png" alt="Engenharia social, lado Vítima: painel do site e celular com conversas" width="800">
@@ -177,6 +180,11 @@ Os textos ficam em `CrackLab/web/i18n/*.json`. Variantes regionais (pt-PT, en-GB
   <img src="assets/web_dos.png" alt="DoS, lado Vítima: ondas, orçamento e defesas" width="800">
 </p>
 <p align="center"><em>DoS (Vítima): ataque previsto, orçamento e histórico das ondas.</em></p>
+
+<p align="center">
+  <img src="assets/web_administrador.png" alt="Lado Administrador: código da vítima, terminal do invasor e defesas compradas" width="800">
+</p>
+<p align="center"><em>Administrador: bot contra bot, com o código da vítima, o terminal do invasor e as defesas compradas.</em></p>
 
 ## 💻 Instalação e execução
 
@@ -508,7 +516,7 @@ Victim and Invader have the same four modes: **Brute force**, **SQL injection**,
 | Terminal interface | Web interface, connected to the C back-end through a local JSON API |
 | SHA-256 to store the password | **Argon2id** with a random salt (SHA-256 stays only for comparison) |
 | One mode (brute force) | Four modes: brute force, SQL injection, DoS and social engineering |
-| Victim and Cracker | Victim and Invader, with all four modes on each side |
+| Victim and Cracker | Victim and Invader, with all four modes on each side, and **Administrator**, who watches bot versus bot |
 | 14 languages | 16 languages: **Arabic** (with a right-to-left layout) and **Latin American Spanish** were added |
 | Numbered menu | Settings menu with difficulty, language and player name |
 
@@ -594,7 +602,7 @@ The texts live in `CrackLab/web/i18n/*.json`. Regional variants (pt-PT, en-GB, e
 
 ## 📸 Screenshots
 
-The screenshots in the Portuguese section above show the home screen, brute force (Victim), social engineering (Victim) and DoS (Victim). The interface follows the language chosen in Settings.
+The screenshots in the Portuguese section above show the home screen, brute force (Victim), SQL injection (Victim), social engineering (Victim), DoS (Victim) and the Administrator side. The interface follows the language chosen in Settings.
 
 ## 💻 Installation and running
 
