@@ -38,7 +38,7 @@ Version 3.0 replaced the terminal interface of versions 1.x and 2.x with a **web
 | Languages | 16, with 817 text keys per full language |
 | Run-time dependencies | None besides libc and pthreads |
 
-<p align="center"><img src="../../assets/docs/en-GB/inicio.png" alt="CrackLab home screen with the choice between Victim and Invader" width="800"></p>
+<p align="center"><img src="../../assets/docs/en-GB/inicio.png" alt="CrackLab home screen with the choice between Victim, Invader and Administrator" width="800"></p>
 <p align="center"><em>Figure 1 — Home screen: the player picks a side. The tug of war at the top shows the score.</em></p>
 
 ---
