@@ -145,7 +145,7 @@ These reports (in Portuguese and English), the screenshots in `assets/docs/` and
 | Project C code in version 3.0 | 3,576 lines |
 | JavaScript / CSS | 1,816 / 415 lines |
 | Languages | 16 (559 text keys each) |
-| Screenshots for the README and the reports | 30 (Portuguese and English) |
+| Screenshots for the README and the reports | 32 (Portuguese and English) |
 
 ### 4.6 Server audit
 

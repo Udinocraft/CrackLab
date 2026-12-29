@@ -145,7 +145,7 @@ Estes relatórios (em português e inglês), as capturas de tela em `assets/docs
 | Código C próprio na versão 3.0 | 3.576 linhas |
 | JavaScript / CSS | 1.816 / 415 linhas |
 | Idiomas | 16 (559 chaves de texto cada) |
-| Capturas de tela para README e relatórios | 30 (português e inglês) |
+| Capturas de tela para README e relatórios | 32 (português e inglês) |
 
 ### 4.6 Auditoria do servidor
 

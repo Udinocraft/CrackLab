@@ -38,7 +38,7 @@ A versão 3.0 trocou a interface de terminal das versões 1.x e 2.x por uma **in
 | Idiomas | 16, com 817 chaves de texto por idioma completo |
 | Dependências em tempo de execução | Nenhuma além da libc e das pthreads |
 
-<p align="center"><img src="../../assets/docs/pt-BR/inicio.png" alt="Tela inicial do CrackLab com a escolha entre Vítima e Invasor" width="800"></p>
+<p align="center"><img src="../../assets/docs/pt-BR/inicio.png" alt="Tela inicial do CrackLab com a escolha entre Vítima, Invasor e Administrador" width="800"></p>
 <p align="center"><em>Figura 1 — Tela inicial: o jogador escolhe o lado. O cabo de guerra no topo mostra o placar.</em></p>
 
 ---
