@@ -2,7 +2,7 @@
 
 > Technical documentation of the CrackLab source code: the C back end, the web interface (HTML, CSS and JavaScript), the protocol between them, building and testing.
 >
-> **Version:** 3.0 · **Language:** English (UK) · **Other reports:** [Claude Code](Claude-Code.md) · [HTTP](HTTP.md) · [Vercel](Vercel.md) · [Audit](Audit.md)
+> **Version:** 3.0 · **Language:** English (UK) · **Other reports:** [Claude Code](Claude-Code.md) · [HTTP](HTTP.md) · [Vercel](Vercel.md) · [Audit](Audit.md) · [Inspirations](Inspirations.md)
 
 ---
 
@@ -61,7 +61,7 @@ flowchart LR
     subgraph Server["C server (cracklab)"]
         HTTP["Http.c<br/>sockets, threads,<br/>static files"]
         API["Api.c<br/>/api/... routes and sessions"]
-        SIM["ForcaBruta.c · SqlSim.c<br/>DosSim.c · EngSocial.c"]
+        SIM["ForcaBruta.c · SqlSim.c<br/>DosSim.c · EngSocial.c<br/>AdminSim.c"]
         HASH["Hash.c (Argon2id)<br/>Sha256.c (comparison)"]
         AUX["Json.c · Utf8.c · Config.c<br/>Aleatorio.c · Placar.c"]
         HTTP --> API --> SIM --> HASH
@@ -92,7 +92,7 @@ CrackLab/                       (repository root)
 ├── Dockerfile                  Server image for hosting (Render)
 ├── render.yaml                 Render Blueprint
 ├── README.md
-├── assets/                     Logos and screenshots (README and reports)
+├── assets/                     Logos, book cover and screenshots (README and reports)
 ├── Documentation/
 │   ├── Portuguese-BR/          These reports in Brazilian Portuguese
 │   └── English-UK/             These reports in British English
@@ -274,6 +274,7 @@ When a match ends, the API response includes the `partida` (match) object. The b
 | `quando` | When (Unix time) |
 | `modo` | Side: 0 = Victim, 1 = Invader, 2 = Administrator |
 | `ataque` | Attack: 0 = Brute force, 1 = SQL injection, 2 = DoS, 3 = Social engineering |
+| `dificuldade` | Difficulty: 0 = Easy, 1 = Ok, 2 = Hard, 3 = Ultra Hard |
 | `venceu` | The **player** won. On the Administrator side: the bet was right; `null` with no bet |
 | `ataqueVenceu` | Winning side: `true` scores for the Invader, `false` for the Victim |
 | `ataques`, `aposta` | Administrator side only: the chosen attacks (1 or 2) and the bet (-1 none, 0 victim, 1 invader). Here `dificuldade` is -1 |
@@ -454,6 +455,9 @@ Text conversations with reply options. **There is no timer.**
 | Leaked too much information | ❌ Lost |
 | Reported too many genuine contacts | ❌ Lost |
 
+<p align="center"><img src="../../assets/docs/en-GB/se_vitima.png" alt="Social engineering, Victim side: the site dashboard and, on the phone, the supposed mum dodges the question and asks for the site email" width="800"></p>
+<p align="center"><em>Figure 8 — Social engineering, Victim side: the site dashboard and the chat with the impostor posing as the mum.</em></p>
+
 **Lines as codes.** A line's internal key says whose it is: `se.v.imp.irmao.1.o` is the second message from the impostor posing as the brother. So the API sends, and the language files use, only a code: `se.c.7600bde7`, the 32-bit FNV-1a of the key. Each reply option is identified by its position on the screen (`slot`, from 0 to 2), which the server shuffles. The impostor's identity only comes out when the match ends or when the player spends a verification on them.
 
 To translate or review the lines, this listing shows the code, the internal key and the text side by side:
@@ -473,7 +477,7 @@ python3 CrackLab/tests/conversas.py en-US
 Red flags recorded (bits): new number, rush, authority, request for a code or password, emotional appeal, secrecy and out-of-character message.
 
 <p align="center"><img src="../../assets/docs/en-GB/se_invasor.png" alt="Social engineering, Invader side, choosing a disguise" width="800"></p>
-<p align="center"><em>Figure 8 — Social engineering, Invader side: choosing a disguise.</em></p>
+<p align="center"><em>Figure 9 — Social engineering, Invader side: choosing a disguise.</em></p>
 
 ### 5.5 Administrator side (bot versus bot)
 
@@ -489,6 +493,9 @@ The player doesn't play: they pick the victim's site (6 types), the language (9)
 | Safe database access | Cost of parameterised queries: 6, 3 or free |
 | Passwords | Cost of slow hashing (Argon2id): 2, 1 or free |
 
+<p align="center"><img src="../../assets/docs/en-GB/adm_configuracao.png" alt="Administrator side: languages tagged as ideal, good or poor fit for a bank, and the choice of attacks" width="800"></p>
+<p align="center"><em>Figure 10 — Administrator side: how well each language fits the site, and the choice of up to 2 attacks.</em></p>
+
 **The victim's purchases.** Free defences go in first; then a priority list for the site type (each item can be skipped with a 15 % chance, so matches vary); finally whatever still fits the budget.
 
 **The bot's attacks.**
@@ -499,6 +506,9 @@ The player doesn't play: they pick the victim's site (6 types), the language (9)
 | DoS | 3 waves with the rules in `DosSim.c` and capacity multiplied by performance; from the second wave on the bot may aim at the most open vector. It gets through if average availability stays below 75 % |
 | Brute force | A stronger administrator password with the strong password policy; time estimated with Argon2id or SHA-256, depending on the purchase; 2FA blocks the login even when the password falls |
 | Social engineering | The victim's care level = 1 + training + confirming through another channel; the chat uses the Invader mode's texts and shows both phones |
+
+<p align="center"><img src="../../assets/docs/en-GB/adm_partida.png" alt="Administrator side: on the left the victim's Java code, on the right the invader's terminal with the attack blocked by 2FA" width="800"></p>
+<p align="center"><em>Figure 11 — The animated match: the victim codes, the invader attacks. Here the password fell, and 2FA blocked the login.</em></p>
 
 The invader wins if at least one attack gets through. `GET /api/adm/catalogo` returns the fit table and the traits, which the set-up screen shows as *ideal*, *good* and *poor fit* tags. Invalid set-ups (site or language out of range, 0 or 3+ attacks, a repeated attack, a bet outside -1 to 1) get `400 config`.
 
@@ -551,11 +561,11 @@ sequenceDiagram
         end
     end
     A->>A: applies the difficulty saved in the browser
-    A->>B: home screen (Victim × Invader)
+    A->>B: home screen (Victim, Invader and Administrator)
 ```
 
 <p align="center"><img src="../../assets/docs/en-GB/acordando.png" alt="Page showing the introduction text and the Waking up the server notice" width="800"></p>
-<p align="center"><em>Figure 9 — While the server wakes up, the page shows the game introduction and a waiting notice. The introduction is static HTML in Portuguese; the notice follows the chosen language.</em></p>
+<p align="center"><em>Figure 12 — While the server wakes up, the page shows the game introduction and a waiting notice. The introduction is static HTML in Portuguese; the notice follows the chosen language.</em></p>
 
 ### 6.4 Contract between the menu and the modes
 
@@ -585,7 +595,7 @@ Each mode exports `iniciar(ctx)`. The `ctx` object is built by `jogar()` in `app
 `placar.resumo()` works out the Victim's and Invader's points, wins, losses, current streak and best streak. Administrator matches stay out of the tug of war; with a bet they count as a win or a loss, with no bet (`venceu: null`) they don't count. Old matches, saved before the Administrator side existed, go through `normalizar()` and still load. `placar.ultimas(30)` feeds the table on the scoreboard screen.
 
 <p align="center"><img src="../../assets/docs/en-GB/placar.png" alt="Scoreboard screen with wins, win rate, streaks and recent games" width="800"></p>
-<p align="center"><em>Figure 10 — Scoreboard and history, worked out in the browser.</em></p>
+<p align="center"><em>Figure 13 — Scoreboard and history, worked out in the browser.</em></p>
 
 ### 6.6 Accessibility
 
@@ -660,6 +670,7 @@ Each language is a flat JSON file (`key → text`) in `web/i18n/`. Text keys com
 | Language files | `test_interface.py` checks for missing keys, extra keys and placeholders that differ from `pt-BR` | 16 valid files |
 | Container | `docker build` + `docker run -e PORT=10000` | Server starts and responds |
 | End to end on the internet | `GET https://cracklab-two.vercel.app/api/estado` | Response comes from Render (`x-render-origin-server: Render`) |
+| Matches on the live site, on 30/12/2026 | Playwright on `https://cracklab-two.vercel.app`: one match of each mode to the end, plus two of social engineering (as the Invader and in English) | 7 matches finished, with no console errors and no codes in place of the lines |
 | Local-mode protection | Request with `Host: evil.com` | `403` |
 | Administrator side in the browser | Playwright: animated match in pt-BR with a bet, Arabic with reduced motion, a 390 px screen, leaving mid-animation and an old scoreboard in `localStorage` | No console errors; nothing keeps running after leaving |
 
@@ -698,6 +709,7 @@ The results of the latest audit, with load, memory and thread checkers and rando
 | Scoreboard in the browser | Clearing browser data wipes the scoreboard; there are no user accounts or global rankings |
 | No per-IP limit | There are limits on concurrent connections (64) and open matches (4,096), but not per person. Someone who opens 4,096 matches at once can still block new ones for up to 5 minutes |
 | Open source | Anyone reading the source can recompute the social engineering line codes, and the chat text itself gives hints. The codes take the answer off the network; they are not encryption |
+| Few contacts in social engineering | The Victim's phone always has the same four contacts, and the chats become repetitive after a few matches ([Udinocraft/CrackLab#10](https://github.com/Udinocraft/CrackLab/issues/10)) |
 | Common passwords | The list has 122 passwords, nearly all in the Latin alphabet |
 | No HTTPS of its own | On the internet, HTTPS comes from the hosting proxy |
 | macOS | Not tested yet; the tests only ran on Linux |

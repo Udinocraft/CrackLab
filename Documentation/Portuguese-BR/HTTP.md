@@ -2,7 +2,7 @@
 
 > Como o servidor HTTP em C funciona, como usá-lo e como a API JSON está organizada.
 >
-> **Versão:** 3.0 · **Idioma:** Português (Brasil) · **Outros relatórios:** [Código](Codigo.md) · [Claude Code](Claude-Code.md) · [Vercel](Vercel.md) · [Auditoria](Auditoria.md)
+> **Versão:** 3.0 · **Idioma:** Português (Brasil) · **Outros relatórios:** [Código](Codigo.md) · [Claude Code](Claude-Code.md) · [Vercel](Vercel.md) · [Auditoria](Auditoria.md) · [Inspirações](Inspiracoes.md)
 
 ---
 

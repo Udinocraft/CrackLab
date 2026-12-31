@@ -2,7 +2,7 @@
 
 > What the audit found in the C server and in the interface, how each problem was reproduced, fixed and tested, and what remains limited.
 >
-> **Version:** 3.0 · **Language:** English (UK) · **Other reports:** [Code](Code.md) · [HTTP](HTTP.md) · [Vercel](Vercel.md) · [Claude Code](Claude-Code.md)
+> **Version:** 3.0 · **Language:** English (UK) · **Other reports:** [Code](Code.md) · [HTTP](HTTP.md) · [Vercel](Vercel.md) · [Claude Code](Claude-Code.md) · [Inspirations](Inspirations.md)
 
 ---
 
@@ -266,7 +266,8 @@ No legitimate request was cut by the 10 s deadline, and the server ended the tes
 | `Host` | Checked in local mode (`403`); free in public mode, where the domain comes from the proxy |
 | HTTPS | Comes from Vercel and Render. `vercel.json` calls Render over `https://`, and the interface only uses relative addresses |
 | Disk | In public mode nothing is written, and the program runs without write permission |
-| Live site, still on the previous version | Page and API answer over HTTPS, and the protections against other sites work ([details](Vercel.md#10-checks-in-production)) |
+| Live site on 23/12/2026, before the merge | Page and API answer over HTTPS, and the protections against other sites work ([details](Vercel.md#10-checks-in-production)) |
+| Live site on 30/12/2026, with the fixes | Interface identical to `main`, lines sent as codes and 7 matches played to the end in the five modes, with no errors ([details](Vercel.md#10-checks-in-production)) |
 
 **Mixed versions during deployment:** Vercel is ready minutes before Render. The new interface with the previous server works in all five modes. The opposite only happens on a page opened before the deployment: social engineering and the Administrator's chats show codes instead of the lines until the person reloads. To undo the deployment, roll back both parts together ([details](Vercel.md#8-deployment-flow)).
 
@@ -298,4 +299,4 @@ Two points that were open now have tests: simulated `malloc` and `getentropy` fa
 3. **Translation review** by native speakers, starting with "common password", "server full" and "match no longer there".
 4. **Compile with Clang now and then.** The write past the array only showed with it.
 5. **Test on macOS** before announcing support: `getentropy()` exists there, but nobody has run it.
-6. **After the merge,** open the site and play a social engineering match, the mode in which the interface and the server need to be on the same version.
+6. **Play on the site after the merge.** ✅ Done: the fixes entered `main` on 23/12/2026 ([Udinocraft/CrackLab#9](https://github.com/Udinocraft/CrackLab/pull/9)) and, on 30/12/2026, social engineering was played to the end on the site, on both sides. It is the mode in which the interface and the server need to be on the same version.

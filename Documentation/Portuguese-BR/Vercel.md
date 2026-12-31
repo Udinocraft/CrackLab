@@ -2,7 +2,7 @@
 
 > Como o CrackLab foi colocado na internet: a interface na Vercel, o servidor em C no Render, a configuração de cada um e a preparação para o Google.
 >
-> **Versão:** 3.0 · **Idioma:** Português (Brasil) · **Outros relatórios:** [Código](Codigo.md) · [HTTP](HTTP.md) · [Claude Code](Claude-Code.md) · [Auditoria](Auditoria.md)
+> **Versão:** 3.0 · **Idioma:** Português (Brasil) · **Outros relatórios:** [Código](Codigo.md) · [HTTP](HTTP.md) · [Claude Code](Claude-Code.md) · [Auditoria](Auditoria.md) · [Inspirações](Inspiracoes.md)
 >
 > **Site:** https://cracklab-two.vercel.app
 
@@ -251,6 +251,10 @@ Para desfazer a publicação, volte **as duas partes**: a interface anterior nã
 |---|---|
 | [Udinocraft/CrackLab#4](https://github.com/Udinocraft/CrackLab/pull/4) | Interface na Vercel, servidor no Render, placar no navegador, `Dockerfile` e `render.yaml` |
 | [Udinocraft/CrackLab#5](https://github.com/Udinocraft/CrackLab/pull/5) | SEO e arquivo de verificação do Google |
+| [Udinocraft/CrackLab#6](https://github.com/Udinocraft/CrackLab/pull/6) | Relatórios em Markdown, em português e inglês |
+| [Udinocraft/CrackLab#8](https://github.com/Udinocraft/CrackLab/pull/8) | Lado Administrador e respostas coerentes na engenharia social |
+| [Udinocraft/CrackLab#9](https://github.com/Udinocraft/CrackLab/pull/9) | Correções da auditoria no servidor e na interface |
+| [Udinocraft/CrackLab#11](https://github.com/Udinocraft/CrackLab/pull/11) | Capturas novas e imagem de compartilhamento com os três lados |
 
 ---
 
@@ -320,6 +324,15 @@ Na [auditoria](Auditoria.md), em 23/12/2026, o site no ar foi conferido de novo,
 | Render dormindo | 12,6 s na primeira resposta, 0,4 s na seguinte |
 | Outro site chamando a API | `OPTIONS`: `405`; texto simples: `415`; nenhum cabeçalho que libere a leitura |
 | Interface publicada | 37 arquivos comparados, todos iguais aos da `main` |
+
+As correções entraram no ar no mesmo dia, com o merge de [Udinocraft/CrackLab#9](https://github.com/Udinocraft/CrackLab/pull/9). Em 30/12/2026 o site foi conferido outra vez, já na versão atual:
+
+| Verificação | Resultado |
+|---|---|
+| Interface publicada | 37 arquivos comparados, todos iguais aos da `main` |
+| Servidor | Manda as falas da engenharia social em código (`se.c.…`) e atende as rotas do Administrador: é a versão da auditoria |
+| Partidas num navegador | 7 partidas até o fim, nos cinco modos, sem erro no console e sem código no lugar das falas. A engenharia social foi jogada como Vítima, em português e em inglês, e como Invasor |
+| Render dormindo | 14,1 s entre abrir a página e a tela inicial aparecer |
 
 ---
 

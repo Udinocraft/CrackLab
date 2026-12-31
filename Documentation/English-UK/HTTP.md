@@ -2,7 +2,7 @@
 
 > How the C HTTP server works, how to use it and how the JSON API is organised.
 >
-> **Version:** 3.0 · **Language:** English (UK) · **Other reports:** [Code](Code.md) · [Claude Code](Claude-Code.md) · [Vercel](Vercel.md) · [Audit](Audit.md)
+> **Version:** 3.0 · **Language:** English (UK) · **Other reports:** [Code](Code.md) · [Claude Code](Claude-Code.md) · [Vercel](Vercel.md) · [Audit](Audit.md) · [Inspirations](Inspirations.md)
 
 ---
 
