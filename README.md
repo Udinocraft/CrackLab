@@ -39,7 +39,7 @@
 9. Arquitetura
 10. Argon2id
 11. Segurança do próprio CrackLab
-12. Inspiração: THC-Hydra
+12. Inspirações: THC-Hydra e *Técnicas para Hackers*
 13. Desafios e evolução do desenvolvimento
 14. Próximas atualizações
 15. Limitações
@@ -122,9 +122,9 @@ No placar, as partidas do Administrador ganham etiqueta roxa. Aposta certa conta
 | Dificuldade | Tempo por decisão | Na engenharia social |
 |---|---:|---|
 | 🟢 Easy | 60 segundos | Bot iniciante |
-| 🟡 Ok | 30 segundos | Bot comum |
+| 🟡 Ok | 30 segundos | Bot intermediário |
 | 🔴 Hard | 10 segundos | Bot esperto |
-| 🟣 Ultra Hard | 3 segundos | Bot especialista |
+| 🟣 Ultra Hard | 3 segundos | Bot experiente |
 
 - Em força bruta, SQL injection e DoS, a dificuldade define o tempo de cada decisão.
 - Em Hard e Ultra Hard, o medidor de força da senha some e as pistas diminuem.
@@ -253,7 +253,7 @@ São 54 testes das regras, da API, do servidor HTTP e dos textos, sem nada para 
 
 ### Publicando na internet (Vercel + Render)
 
-O CrackLab pode ficar online com a interface na **Vercel** e o servidor em C no **Render**:
+O CrackLab está no ar em **https://cracklab-two.vercel.app**, com a interface na **Vercel** e o servidor em C no **Render**:
 
 ```text
 Navegador ──► Vercel (pasta CrackLab/web, arquivos estáticos)
@@ -263,6 +263,8 @@ Navegador ──► Vercel (pasta CrackLab/web, arquivos estáticos)
 ```
 
 O servidor em C guarda as partidas em andamento na memória, então ele precisa de um processo que fique ligado. Por isso ele vai para o Render, e não para as funções da Vercel, que desligam entre um pedido e outro.
+
+Para publicar a sua própria cópia:
 
 1. **Servidor no Render.** No painel do Render, escolha *New → Blueprint* e aponte para este repositório. O arquivo `render.yaml` cria o serviço `cracklab-api` a partir do `Dockerfile` da raiz (plano gratuito).
 2. **Endereço do servidor.** Copie a URL que o Render der ao serviço (algo como `https://cracklab-api.onrender.com`) e coloque no `destination` do arquivo `CrackLab/web/vercel.json`.
@@ -290,10 +292,10 @@ O navegador só mostra as telas. Toda a lógica (senhas, hashes, sorteios, quem 
 
 ```text
 CrackLab/
-├── assets/                 Logos e capturas de tela (README e relatórios em assets/docs/)
+├── assets/                 Logos, capa do livro e capturas de tela (as dos relatórios em assets/docs/)
 ├── Documentation/          Relatórios técnicos em Markdown
-│   ├── Portuguese-BR/      Auditoria.md, Claude-Code.md, Codigo.md, HTTP.md, Vercel.md
-│   └── English-UK/         Audit.md, Claude-Code.md, Code.md, HTTP.md, Vercel.md
+│   ├── Portuguese-BR/      Auditoria.md, Claude-Code.md, Codigo.md, HTTP.md, Inspiracoes.md, Vercel.md
+│   └── English-UK/         Audit.md, Claude-Code.md, Code.md, HTTP.md, Inspirations.md, Vercel.md
 ├── Dockerfile              Imagem do servidor para hospedagem
 ├── render.yaml             Blueprint do Render (servidor em C via Docker)
 └── CrackLab/
@@ -377,22 +379,29 @@ Mesmo sendo local, o servidor foi escrito com cuidado:
 
 Essas proteções foram revistas numa auditoria com 16 problemas reproduzidos, corrigidos e medidos de novo: veja o [relatório da auditoria](Documentation/Portuguese-BR/Auditoria.md).
 
-## 🐉 Inspiração: THC-Hydra
+## 🐉 Inspirações: THC-Hydra e *Técnicas para Hackers*
 
 <p align="center">
-  <img src="assets/hydra_logo.png" alt="THC-Hydra logo" width="150">
+  <img src="assets/hydra_logo.png" alt="Logo do THC-Hydra: uma hidra verde de três cabeças" height="200">
+  &nbsp;&nbsp;&nbsp;&nbsp;
+  <img src="assets/livro_tecnicas_para_hackers.png" alt="Capa do livro Técnicas para Hackers, Soluções para Segurança, de Wilson Oliveira" height="200">
 </p>
 
-Uma das referências conceituais do CrackLab é o **THC-Hydra**, ferramenta conhecida no universo de testes de invasão e auditoria de segurança. O Hydra é usado em avaliações autorizadas de autenticação em serviços de rede como SSH, FTP e HTTP.
+O CrackLab nasceu de duas referências:
+
+- **THC-Hydra**, ferramenta conhecida no universo de testes de invasão e auditoria de segurança. O Hydra é usado em avaliações autorizadas de autenticação em serviços de rede como SSH, FTP e HTTP. Dele veio a ideia central da força bruta: percorrer as combinações em ordem até achar a senha.
+- ***Técnicas para Hackers – Soluções para Segurança***, livro de Wilson Oliveira. Dele vieram os conceitos de ataque e defesa e a diferença entre hacker e cracker, que deu nome ao projeto.
 
 | THC-Hydra | CrackLab |
 |---|---|
 | Ferramenta de auditoria de autenticação | Jogo educacional |
-| Interage com serviços de rede | Roda só no seu computador |
+| Interage com serviços de rede | Não acessa sistemas de ninguém |
 | Usado em testes autorizados | Simula ataques com modelos e estimativas |
 | Suporta vários protocolos | Ensina os conceitos por trás de quatro tipos de ataque |
 
 O objetivo do CrackLab não é substituir ferramentas profissionais, mas oferecer um ambiente seguro para entender como ataques funcionam e como se defender.
+
+A história completa, com imagens e fontes, está no [relatório de Inspirações](Documentation/Portuguese-BR/Inspiracoes.md).
 
 ## 🧩 Desafios e evolução do desenvolvimento
 
@@ -408,7 +417,7 @@ O objetivo do CrackLab não é substituir ferramentas profissionais, mas oferece
 <summary>Capturas da versão de terminal</summary>
 
 <p align="center">
-  <img src="assets/term_menu.png" alt="Menu principal da versão de terminal" width="560">
+  <img src="assets/term_menu.png" alt="Código da versão de terminal: a função jogar_vitima" width="560">
   <img src="assets/term_ataque_quebrado.png" alt="Senha descoberta na versão de terminal" width="560">
   <img src="assets/term_vitoria.png" alt="Senha resistente na versão de terminal" width="560">
 </p>
@@ -438,13 +447,13 @@ Esses itens são possibilidades, não funcionalidades já disponíveis.
 - Força bruta, SQL injection e DoS usam modelos simplificados; os números servem para comparar, não para auditar sistemas reais.
 - Os parâmetros do Argon2id no jogo são mais leves que os de produção, para a partida responder rápido.
 - As conversas da engenharia social são roteiros fixos, não um modelo de linguagem.
-- O servidor é feito para rodar no seu computador, não para ser exposto na internet.
+- Na internet, o servidor depende do HTTPS da hospedagem e limita o uso por conexões e partidas abertas, não por pessoa. Os detalhes estão no [relatório de publicação](Documentation/Portuguese-BR/Vercel.md#11-limitações-e-custos).
 
 **O objetivo do CrackLab é aprender, experimentar e compreender. Não comprometer sistemas.**
 
 ## 📚 Documentação técnica
 
-Além deste README, a versão 3.0 tem cinco relatórios técnicos, com tabelas, diagramas e capturas de tela, em dois idiomas:
+Além deste README, a versão 3.0 tem seis relatórios técnicos, com tabelas, diagramas e capturas de tela, em dois idiomas:
 
 | Relatório | Assunto | 🇧🇷 Português Brasileiro | 🇬🇧 Inglês Britânico |
 |---|---|---|---|
@@ -453,6 +462,7 @@ Além deste README, a versão 3.0 tem cinco relatórios técnicos, com tabelas, 
 | Vercel | Publicação: Vercel, Render, Docker e Google | [`Vercel.md`](Documentation/Portuguese-BR/Vercel.md) | [`Vercel.md`](Documentation/English-UK/Vercel.md) |
 | Claude Code | A contribuição do agente de IA no projeto | [`Claude-Code.md`](Documentation/Portuguese-BR/Claude-Code.md) | [`Claude-Code.md`](Documentation/English-UK/Claude-Code.md) |
 | Auditoria | 16 problemas do servidor: causa, correção, medidas antes e depois, testes e limites | [`Auditoria.md`](Documentation/Portuguese-BR/Auditoria.md) | [`Audit.md`](Documentation/English-UK/Audit.md) |
+| Inspirações | O THC-Hydra e o livro *Técnicas para Hackers*: o que são, o que o CrackLab herdou de cada um e as fontes | [`Inspiracoes.md`](Documentation/Portuguese-BR/Inspiracoes.md) | [`Inspirations.md`](Documentation/English-UK/Inspirations.md) |
 
 ## 🤖 Inteligência Artificial
 
@@ -466,7 +476,7 @@ Projeto desenvolvido para o repositório **Cybermota**, com foco no aprendizado 
 
 **Desenvolvimento:** Udinocraft / Cybermota
 
-**Terceiros:** Argon2 (implementação de referência, CC0 / Apache 2.0) e fonte Chakra Petch (SIL Open Font License).
+**Terceiros:** Argon2 (implementação de referência, CC0 / Apache 2.0) e fonte Chakra Petch (SIL Open Font License). O logo do THC-Hydra é do projeto do The Hacker's Choice, e a capa de *Técnicas para Hackers* é de Paulo Buchinho, © Centro Atlântico, Lda., 2003. As duas imagens aparecem só para identificar as obras.
 
 ---
 
@@ -485,7 +495,7 @@ Projeto desenvolvido para o repositório **Cybermota**, com foco no aprendizado 
 9. Architecture
 10. Argon2id
 11. CrackLab's own security
-12. Inspiration: THC-Hydra
+12. Inspirations: THC-Hydra and *Técnicas para Hackers*
 13. Development challenges and evolution
 14. Future updates
 15. Limitations
@@ -568,7 +578,7 @@ On the scoreboard, Administrator matches get a purple tag. A right bet counts as
 | Difficulty | Time per decision | In social engineering |
 |---|---:|---|
 | 🟢 Easy | 60 seconds | Beginner bot |
-| 🟡 Ok | 30 seconds | Regular bot |
+| 🟡 Ok | 30 seconds | Intermediate bot |
 | 🔴 Hard | 10 seconds | Clever bot |
 | 🟣 Ultra Hard | 3 seconds | Expert bot |
 
@@ -671,7 +681,7 @@ There are 54 tests covering the rules, the API, the HTTP server and the texts, w
 
 ### Publishing online (Vercel + Render)
 
-CrackLab can go online with the interface on **Vercel** and the C server on **Render**:
+CrackLab is live at **https://cracklab-two.vercel.app**, with the interface on **Vercel** and the C server on **Render**:
 
 ```text
 Browser ──► Vercel (CrackLab/web folder, static files)
@@ -681,6 +691,8 @@ Browser ──► Vercel (CrackLab/web folder, static files)
 ```
 
 The C server keeps matches in progress in memory, so it needs a process that stays running. That is why it goes to Render rather than to Vercel Functions, which shut down between requests.
+
+To publish your own copy:
 
 1. **Server on Render.** In the Render dashboard, choose *New → Blueprint* and point it at this repository. The `render.yaml` file creates the `cracklab-api` service from the root `Dockerfile` (free plan).
 2. **Server address.** Copy the URL Render gives the service (something like `https://cracklab-api.onrender.com`) into the `destination` of `CrackLab/web/vercel.json`.
@@ -746,18 +758,29 @@ Even though it runs locally, the server was written with care:
 
 These protections were reviewed in an audit with 16 problems reproduced, fixed and measured again: see the [audit report](Documentation/English-UK/Audit.md).
 
-## 🐉 Inspiration: THC-Hydra
+## 🐉 Inspirations: THC-Hydra and *Técnicas para Hackers*
 
-One of CrackLab's conceptual references is **THC-Hydra**, a well-known tool in penetration testing and security auditing. Hydra is used in authorised authentication assessments against network services such as SSH, FTP and HTTP.
+<p align="center">
+  <img src="assets/hydra_logo.png" alt="THC-Hydra logo: a green three-headed hydra" height="200">
+  &nbsp;&nbsp;&nbsp;&nbsp;
+  <img src="assets/livro_tecnicas_para_hackers.png" alt="Cover of the book Técnicas para Hackers, Soluções para Segurança, by Wilson Oliveira" height="200">
+</p>
+
+CrackLab grew out of two references:
+
+- **THC-Hydra**, a well-known tool in penetration testing and security auditing. Hydra is used in authorised authentication assessments against network services such as SSH, FTP and HTTP. It gave CrackLab the central idea of brute force: walking through the combinations in order until the password turns up.
+- ***Técnicas para Hackers – Soluções para Segurança*** ("Techniques for Hackers – Security Solutions"), a book by Wilson Oliveira. It gave CrackLab the concepts of attack and defence, and the difference between hacker and cracker that gave the project its name.
 
 | THC-Hydra | CrackLab |
 |---|---|
 | Authentication auditing tool | Educational game |
-| Interacts with network services | Runs only on your computer |
+| Interacts with network services | Does not access anyone's systems |
 | Used in authorised testing | Simulates attacks with models and estimates |
 | Supports many protocols | Teaches the concepts behind four kinds of attack |
 
 CrackLab is not meant to replace professional tools, but to offer a safe environment to understand how attacks work and how to defend against them.
+
+The full story, with images and sources, is in the [Inspirations report](Documentation/English-UK/Inspirations.md).
 
 ## 🧩 Development challenges and evolution
 
@@ -794,13 +817,13 @@ These items are possibilities, not features available today.
 - Brute force, SQL injection and DoS use simplified models; the numbers are for comparison, not for auditing real systems.
 - The game's Argon2id parameters are lighter than production ones so a match responds quickly.
 - The social engineering conversations are fixed scripts, not a language model.
-- The server is meant to run on your own computer, not to be exposed to the internet.
+- On the internet, the server depends on the hosting's HTTPS and limits use by connections and open matches, not per person. The details are in the [deployment report](Documentation/English-UK/Vercel.md#11-limitations-and-costs).
 
 **CrackLab's goal is to learn, experiment and understand. Not to compromise systems.**
 
 ## 📚 Technical documentation
 
-Besides this README, version 3.0 has five technical reports, with tables, diagrams and screenshots, in two languages:
+Besides this README, version 3.0 has six technical reports, with tables, diagrams and screenshots, in two languages:
 
 | Report | Subject | 🇬🇧 British English | 🇧🇷 Brazilian Portuguese |
 |---|---|---|---|
@@ -809,6 +832,7 @@ Besides this README, version 3.0 has five technical reports, with tables, diagra
 | Vercel | Deployment: Vercel, Render, Docker and Google | [`Vercel.md`](Documentation/English-UK/Vercel.md) | [`Vercel.md`](Documentation/Portuguese-BR/Vercel.md) |
 | Claude Code | The AI agent's contribution to the project | [`Claude-Code.md`](Documentation/English-UK/Claude-Code.md) | [`Claude-Code.md`](Documentation/Portuguese-BR/Claude-Code.md) |
 | Audit | 16 server problems: cause, fix, measurements before and after, tests and limits | [`Audit.md`](Documentation/English-UK/Audit.md) | [`Auditoria.md`](Documentation/Portuguese-BR/Auditoria.md) |
+| Inspirations | THC-Hydra and the book *Técnicas para Hackers*: what they are, what CrackLab inherited from each, and the sources | [`Inspirations.md`](Documentation/English-UK/Inspirations.md) | [`Inspiracoes.md`](Documentation/Portuguese-BR/Inspiracoes.md) |
 
 ## 🤖 Artificial Intelligence
 
@@ -822,4 +846,4 @@ Project developed for the **Cybermota** repository, focused on learning C progra
 
 **Development:** Udinocraft / Cybermota
 
-**Third parties:** Argon2 (reference implementation, CC0 / Apache 2.0) and the Chakra Petch font (SIL Open Font License).
+**Third parties:** Argon2 (reference implementation, CC0 / Apache 2.0) and the Chakra Petch font (SIL Open Font License). The THC-Hydra logo belongs to The Hacker's Choice project, and the cover of *Técnicas para Hackers* is by Paulo Buchinho, © Centro Atlântico, Lda., 2003. Both images appear only to identify the works.
