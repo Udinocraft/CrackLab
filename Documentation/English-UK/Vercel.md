@@ -2,7 +2,7 @@
 
 > How CrackLab was put online: the interface on Vercel, the C server on Render, how each is configured, and the preparation for Google.
 >
-> **Version:** 3.0 · **Language:** English (UK) · **Other reports:** [Code](Code.md) · [HTTP](HTTP.md) · [Claude Code](Claude-Code.md) · [Audit](Audit.md)
+> **Version:** 3.0 · **Language:** English (UK) · **Other reports:** [Code](Code.md) · [HTTP](HTTP.md) · [Claude Code](Claude-Code.md) · [Audit](Audit.md) · [Inspirations](Inspirations.md)
 >
 > **Site:** https://cracklab-two.vercel.app
 
@@ -251,6 +251,10 @@ To undo the deployment, roll back **both parts**: the previous interface does no
 |---|---|
 | [Udinocraft/CrackLab#4](https://github.com/Udinocraft/CrackLab/pull/4) | Interface on Vercel, server on Render, scoreboard in the browser, `Dockerfile` and `render.yaml` |
 | [Udinocraft/CrackLab#5](https://github.com/Udinocraft/CrackLab/pull/5) | SEO and the Google verification file |
+| [Udinocraft/CrackLab#6](https://github.com/Udinocraft/CrackLab/pull/6) | Markdown reports, in Portuguese and English |
+| [Udinocraft/CrackLab#8](https://github.com/Udinocraft/CrackLab/pull/8) | Administrator side and coherent replies in social engineering |
+| [Udinocraft/CrackLab#9](https://github.com/Udinocraft/CrackLab/pull/9) | Audit fixes in the server and the interface |
+| [Udinocraft/CrackLab#11](https://github.com/Udinocraft/CrackLab/pull/11) | New screenshots and a sharing image with the three sides |
 
 ---
 
@@ -322,6 +326,15 @@ In the [audit](Audit.md), on 23/12/2026 (day/month/year), the live site was chec
 | Render asleep | 12.6 s for the first answer, 0.4 s for the next |
 | Another site calling the API | `OPTIONS`: `405`; plain text: `415`; no header that allows reading |
 | Published interface | 37 files compared, all identical to those in `main` |
+
+The fixes went live the same day, with the merge of [Udinocraft/CrackLab#9](https://github.com/Udinocraft/CrackLab/pull/9). On 30/12/2026 the site was checked once more, now on the current version:
+
+| Check | Result |
+|---|---|
+| Published interface | 37 files compared, all identical to those in `main` |
+| Server | Sends the social engineering lines as codes (`se.c.…`) and answers the Administrator routes: it is the audited version |
+| Matches in a browser | 7 matches to the end, in the five modes, with no console errors and no codes in place of the lines. Social engineering was played as the Victim, in Portuguese and English, and as the Invader |
+| Render asleep | 14.1 s between opening the page and the home screen appearing |
 
 ---
 

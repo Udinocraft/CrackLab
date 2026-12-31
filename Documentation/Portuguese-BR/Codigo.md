@@ -2,7 +2,7 @@
 
 > Documentação técnica do código-fonte do CrackLab: back-end em C, interface web (HTML, CSS e JavaScript), protocolo entre os dois, compilação e testes.
 >
-> **Versão:** 3.0 · **Idioma:** Português (Brasil) · **Outros relatórios:** [Claude Code](Claude-Code.md) · [HTTP](HTTP.md) · [Vercel](Vercel.md) · [Auditoria](Auditoria.md)
+> **Versão:** 3.0 · **Idioma:** Português (Brasil) · **Outros relatórios:** [Claude Code](Claude-Code.md) · [HTTP](HTTP.md) · [Vercel](Vercel.md) · [Auditoria](Auditoria.md) · [Inspirações](Inspiracoes.md)
 
 ---
 
@@ -61,7 +61,7 @@ flowchart LR
     subgraph Servidor["Servidor em C (cracklab)"]
         HTTP["Http.c<br/>sockets, threads,<br/>arquivos estáticos"]
         API["Api.c<br/>rotas /api/... e sessões"]
-        SIM["ForcaBruta.c · SqlSim.c<br/>DosSim.c · EngSocial.c"]
+        SIM["ForcaBruta.c · SqlSim.c<br/>DosSim.c · EngSocial.c<br/>AdminSim.c"]
         HASH["Hash.c (Argon2id)<br/>Sha256.c (comparação)"]
         AUX["Json.c · Utf8.c · Config.c<br/>Aleatorio.c · Placar.c"]
         HTTP --> API --> SIM --> HASH
@@ -90,7 +90,7 @@ CrackLab/                       (raiz do repositório)
 ├── Dockerfile                  Imagem do servidor para hospedagem (Render)
 ├── render.yaml                 Blueprint do Render
 ├── README.md
-├── assets/                     Logos e capturas de tela (README e relatórios)
+├── assets/                     Logos, capa do livro e capturas de tela (README e relatórios)
 ├── Documentation/
 │   ├── Portuguese-BR/          Este relatório e os demais, em português
 │   └── English-UK/             Os mesmos relatórios em inglês britânico
@@ -269,11 +269,14 @@ Quando uma partida termina, a resposta da API inclui o objeto `partida`. O naveg
 
 | Campo | Significado |
 |---|---|
+| `quando` | Data e hora (Unix) |
 | `modo` | 0 = Vítima, 1 = Invasor, 2 = Administrador |
 | `ataque` | 0 = Força bruta, 1 = SQL injection, 2 = DoS, 3 = Engenharia social |
+| `dificuldade` | 0 = Easy, 1 = Ok, 2 = Hard, 3 = Ultra Hard |
 | `venceu` | O **jogador** venceu. No Administrador: acertou a aposta; `null` quando não apostou |
 | `ataqueVenceu` | Lado vencedor: `true` dá ponto ao Invasor, `false` dá ponto à Vítima |
 | `ataques`, `aposta` | Só no Administrador: os ataques escolhidos (1 ou 2) e a aposta (-1 nenhuma, 0 vítima, 1 invasor). Aqui `dificuldade` vem como -1 |
+| `usuario` | Nome do jogador usado na partida |
 
 No modo local, o servidor também grava uma linha em `cracklab_historico.txt`:
 
@@ -450,6 +453,9 @@ Conversas por mensagens com opções de resposta. **Não há cronômetro.**
 | Vazou informações demais | ❌ Perdeu |
 | Denunciou contatos verdadeiros demais | ❌ Perdeu |
 
+<p align="center"><img src="../../assets/docs/pt-BR/se_vitima.png" alt="Engenharia social, lado Vítima: o painel do site e, no celular, a suposta mãe foge da pergunta e pede o e-mail do site" width="800"></p>
+<p align="center"><em>Figura 8 — Engenharia social, lado Vítima: o painel do site e a conversa com o impostor que se passa pela mãe.</em></p>
+
 **Falas em código.** A chave interna de uma fala diz de quem ela é: `se.v.imp.irmao.1.o` é a segunda mensagem do impostor que se passa pelo irmão. Por isso a API manda, e os arquivos de idioma usam, só um código: `se.c.7600bde7`, o FNV-1a de 32 bits da chave. Cada opção de resposta é identificada pela posição na tela (`slot`, de 0 a 2), que o servidor sorteia. Quem é o impostor só sai no fim da partida ou quando o jogador gasta uma verificação nele.
 
 Para traduzir ou revisar as falas, esta listagem mostra o código, a chave interna e o texto lado a lado:
@@ -469,7 +475,7 @@ python3 CrackLab/tests/conversas.py pt-BR
 Sinais de alerta registrados (bits): número novo, urgência, autoridade, pedido de dado, apelo emocional, pedido de segredo e comportamento estranho.
 
 <p align="center"><img src="../../assets/docs/pt-BR/se_invasor.png" alt="Engenharia social, lado Invasor, escolha do disfarce" width="800"></p>
-<p align="center"><em>Figura 8 — Engenharia social, lado Invasor: escolha do disfarce.</em></p>
+<p align="center"><em>Figura 9 — Engenharia social, lado Invasor: escolha do disfarce.</em></p>
 
 ### 5.5 Lado Administrador (bot × bot)
 
@@ -485,6 +491,9 @@ O jogador não joga: escolhe o site da vítima (6 tipos), a linguagem (9), até 
 | Banco seguro | Custo das consultas parametrizadas: 6, 3 ou grátis |
 | Senhas | Custo do hash lento (Argon2id): 2, 1 ou grátis |
 
+<p align="center"><img src="../../assets/docs/pt-BR/adm_configuracao.png" alt="Lado Administrador: linguagens marcadas como ideal, boa ou pouco indicada para um banco, e a escolha dos ataques" width="800"></p>
+<p align="center"><em>Figura 10 — Lado Administrador: a adequação de cada linguagem ao site e a escolha de até 2 ataques.</em></p>
+
 **Compras da vítima.** Primeiro entram as defesas grátis; depois, uma lista de prioridade do tipo de site (cada item pode ser pulado com 15 % de chance, para variar as partidas); por fim, o que ainda couber no orçamento.
 
 **Ataques do bot.**
@@ -495,6 +504,9 @@ O jogador não joga: escolhe o site da vítima (6 tipos), a linguagem (9), até 
 | DoS | 3 ondas com as regras de `DosSim.c` e a capacidade multiplicada pelo desempenho; da segunda onda em diante o bot pode mirar o vetor mais aberto. Passa se a disponibilidade média ficar abaixo de 75 % |
 | Força bruta | Senha do administrador mais forte com a política de senha forte; tempo estimado com Argon2id ou SHA-256, conforme a compra; a 2FA barra a entrada mesmo com a senha quebrada |
 | Engenharia social | Nível de cuidado da vítima = 1 + treinamento + confirmação por outro canal; a conversa usa os textos do modo Invasor e mostra os dois celulares |
+
+<p align="center"><img src="../../assets/docs/pt-BR/adm_partida.png" alt="Lado Administrador: à esquerda o código da vítima em Java, à direita o terminal do invasor com o ataque barrado pela 2FA" width="800"></p>
+<p align="center"><em>Figura 11 — A partida animada: a vítima programa, o invasor ataca. Aqui a senha caiu, e a 2FA barrou a entrada.</em></p>
 
 O invasor vence se pelo menos um ataque passar. A rota `GET /api/adm/catalogo` entrega a tabela de adequação e os traços, que a tela de configuração mostra como etiquetas *ideal*, *boa* e *pouco indicada*. Configurações inválidas (site ou linguagem fora da faixa, 0 ou 3+ ataques, ataque repetido, aposta fora de -1 a 1) recebem `400 config`.
 
@@ -547,11 +559,11 @@ sequenceDiagram
         end
     end
     A->>A: aplica a dificuldade salva no navegador
-    A->>N: tela inicial (Vítima × Invasor)
+    A->>N: tela inicial (Vítima, Invasor e Administrador)
 ```
 
 <p align="center"><img src="../../assets/docs/pt-BR/acordando.png" alt="Página mostrando o texto de apresentação e o aviso Ligando o servidor" width="800"></p>
-<p align="center"><em>Figura 9 — Enquanto o servidor acorda, a página mostra a apresentação do jogo e o aviso de espera.</em></p>
+<p align="center"><em>Figura 12 — Enquanto o servidor acorda, a página mostra a apresentação do jogo e o aviso de espera.</em></p>
 
 ### 6.4 Contrato entre o menu e os modos
 
@@ -581,7 +593,7 @@ Cada modo exporta `iniciar(ctx)`. O objeto `ctx` é montado por `jogar()` em `ap
 `placar.resumo()` calcula pontos da Vítima e do Invasor, vitórias, derrotas, sequência atual e melhor sequência. Partidas do Administrador ficam fora do cabo de guerra; com aposta contam como vitória ou derrota, sem aposta (`venceu: null`) não contam. Partidas antigas, gravadas antes do Administrador existir, passam por `normalizar()` e continuam abrindo. `placar.ultimas(30)` alimenta a tabela da tela de placar.
 
 <p align="center"><img src="../../assets/docs/pt-BR/placar.png" alt="Tela de placar com vitórias, taxa de vitória, sequências e últimas partidas" width="800"></p>
-<p align="center"><em>Figura 10 — Placar e histórico, calculados no navegador.</em></p>
+<p align="center"><em>Figura 13 — Placar e histórico, calculados no navegador.</em></p>
 
 ### 6.6 Acessibilidade
 
@@ -656,6 +668,7 @@ O `CMakeLists.txt` compila com `-Wall -Wextra` e não gera avisos. As opções d
 | Arquivos de idioma | `test_interface.py` confere chaves faltando, chaves extras e variáveis diferentes do `pt-BR` | 16 arquivos válidos |
 | Container | `docker build` + `docker run -e PORT=10000` | Servidor sobe e responde |
 | Ponta a ponta na internet | `GET https://cracklab-two.vercel.app/api/estado` | Resposta vinda do Render (`x-render-origin-server: Render`) |
+| Partidas no site no ar, em 30/12/2026 | Playwright em `https://cracklab-two.vercel.app`: uma partida de cada modo até o fim, mais duas de engenharia social (como Invasor e em inglês) | 7 partidas terminadas, sem erros no console e sem código no lugar das falas |
 | Proteção do modo local | Pedido com `Host: evil.com` | `403` |
 | Lado Administrador no navegador | Playwright: partida animada em pt-BR com aposta, árabe com movimento reduzido, tela de 390 px, sair no meio da animação e placar antigo no `localStorage` | Sem erros no console; nada fica rodando depois de sair |
 
@@ -694,6 +707,7 @@ Os resultados da última auditoria, com carga, analisadores de memória e de thr
 | Placar no navegador | Limpar os dados do navegador apaga o placar; não há conta de usuário nem ranking global |
 | Sem limite por IP | Há limite de conexões simultâneas (64) e de partidas (4.096), mas não por pessoa. Alguém que abra 4.096 partidas de uma vez ainda impede novas por até 5 minutos |
 | Código aberto | Quem lê o código-fonte consegue recalcular os códigos das falas da engenharia social, e o texto da conversa já dá pistas. Os códigos tiram a resposta da rede; não são criptografia |
+| Poucos contatos na engenharia social | O celular da Vítima tem sempre os mesmos quatro contatos, e as conversas ficam repetitivas depois de algumas partidas ([Udinocraft/CrackLab#10](https://github.com/Udinocraft/CrackLab/issues/10)) |
 | Senhas comuns | A lista tem 122 senhas, quase todas no alfabeto latino |
 | Sem HTTPS próprio | Na internet, o HTTPS vem do proxy da hospedagem |
 | macOS | Ainda não foi testado; os testes só rodaram no Linux |

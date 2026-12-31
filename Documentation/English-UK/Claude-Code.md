@@ -2,7 +2,7 @@
 
 > What the AI agent Claude Code did in CrackLab, how it worked, which decisions stayed with the author and how the work was checked.
 >
-> **Version:** 3.0 · **Language:** English (UK) · **Other reports:** [Code](Code.md) · [HTTP](HTTP.md) · [Vercel](Vercel.md) · [Audit](Audit.md)
+> **Version:** 3.0 · **Language:** English (UK) · **Other reports:** [Code](Code.md) · [HTTP](HTTP.md) · [Vercel](Vercel.md) · [Audit](Audit.md) · [Inspirations](Inspirations.md)
 
 ---
 
@@ -27,13 +27,13 @@
 
 **Claude Code** is Anthropic's coding agent. Unlike an ordinary chat, it works **inside the project**: it reads and changes files, runs commands in the terminal, compiles, runs tests, opens a headless browser to check the screens and makes Git commits.
 
-In CrackLab, the agent ran in a **cloud session**, in an isolated container holding a copy of the `Udinocraft/CrackLab` repository. The author talked to it in Portuguese, gave the instructions, answered the decision questions and reviewed the result.
+In CrackLab, the agent ran in **cloud sessions**, each in an isolated container holding a copy of the `Udinocraft/CrackLab` repository. The author talked to it in Portuguese, gave the instructions, answered the decision questions and reviewed the result.
 
 | Item | Detail |
 |---|---|
 | Environment | Linux container in the cloud, with access to the GitHub repository |
-| Working branch | `claude/brave-lamport-r5czuk` |
-| Delivery | Commits on that branch → pull requests → **merged by the author** |
+| Working branches | One per stage, always with the `claude/` prefix |
+| Delivery | Commits on the stage's branch → pull request → **merged by the author** |
 | Integrations | GitHub (commits and pull requests) and Vercel (creating and inspecting the project) |
 | Conversation language | Portuguese |
 
@@ -58,6 +58,9 @@ In CrackLab, the agent ran in a **cloud session**, in an isolated container hold
 | Play-testing and final approval | ✅ | |
 | Reverse engineering of the server in Ghidra and the list of the audit's 16 problems | ✅ | |
 | Reproducing, fixing and testing the 16 problems | Review | ✅ |
+| Reporting the replies that made no sense in social engineering | ✅ | Fix and tests |
+| Administrator side: design, simulation, interface and translations | Design approval | ✅ |
+| Choice of the inspirations (THC-Hydra and *Técnicas para Hackers*) | ✅ | Source research and report |
 | Merging the pull requests into `main` | ✅ | |
 | These reports | Request and review | ✅ |
 
@@ -74,7 +77,7 @@ flowchart LR
     Q -- "no" --> I["Implementation"]
     I --> T["Build and tests<br/>(browser, Docker, scripts)"]
     T -- "failed" --> I
-    T -- "passed" --> C["Commit on the branch<br/>claude/brave-lamport-r5czuk"]
+    T -- "passed" --> C["Commit on the branch<br/>claude/…"]
     C --> PR["Pull request"]
     PR --> M["Review and merge<br/>by the author"]
 ```
@@ -84,7 +87,7 @@ Rules followed during the work:
 | Rule | Why |
 |---|---|
 | Never push straight to `main` | The author reviews everything before it enters the project |
-| Pull requests only when the author asks | The author controls what becomes a proposed change |
+| Merging is always done by the author | The agent proposes in a pull request; the project owner accepts it |
 | Ask before architecture decisions | Large changes must be the project owner's choice |
 | Test before saying it works | Every delivery was compiled and tested in the browser |
 | Keep everything simulated | The game teaches defence; nothing may work as a real attack tool |
@@ -134,18 +137,31 @@ Delivered in pull request [Udinocraft/CrackLab#5](https://github.com/Udinocraft/
 
 ### 4.4 Documentation
 
-These reports (in Portuguese and English), the screenshots in `assets/docs/` and the fix for the "null" on the Invader's DoS screen (section 8).
+| Commit | Date | Contribution |
+|---|---|---|
+| `e5b7d31` | 12/12/2026 | Code, HTTP, deployment and Claude Code reports, in Portuguese and English, with screenshots, and the fix for the "null" on the Invader's DoS screen (section 8) |
 
-### 4.5 In numbers
+Delivered in pull request [Udinocraft/CrackLab#6](https://github.com/Udinocraft/CrackLab/pull/6).
 
-| Measure | Value |
-|---|---|
-| Agent commits on `main` up to deployment | 14 |
-| Pull requests | 3 (#3, #4 and #5), all merged by the author |
-| Project C code in version 3.0 | 3,576 lines |
-| JavaScript / CSS | 1,816 / 415 lines |
-| Languages | 16 (559 text keys each) |
-| Screenshots for the README and the reports | 32 (Portuguese and English) |
+### 4.5 Coherent social engineering and the Administrator side
+
+The author reported, in [Udinocraft/CrackLab#7](https://github.com/Udinocraft/CrackLab/issues/7), that some social engineering replies made no sense. The agent fixed the chats and, after the author approved the design, created the game's third side.
+
+| Commit | Date | Contribution |
+|---|---|---|
+| `77fba84`, `f5e39f5` | 19/12/2026 | Design and plan, kept in `docs/superpowers/` |
+| `a0b7d34`, `c61bb14` | 19/12/2026 | Each social engineering option gets its own reply, in every language |
+| `27cc2fd` | 19/12/2026 | Bot-versus-bot simulation on the server (`AdminSim.c`) |
+| `4d51b9a` | 19/12/2026 | Purple interface: the victim's editor, the invader's terminal, the DoS chart and the phones |
+| `bb033b6` | 19/12/2026 | Administrator side translated into every language |
+| `3345d16` | 19/12/2026 | README and reports |
+| `3da42ef` | 19/12/2026 | A late answer from the server no longer takes over another screen |
+| `6b54e09` | 19/12/2026 | Local history and Python cache kept out of Git |
+
+Delivered in pull request [Udinocraft/CrackLab#8](https://github.com/Udinocraft/CrackLab/pull/8).
+
+<p align="center"><img src="../../assets/docs/en-GB/adm_configuracao.png" alt="Setting up the match on the Administrator side, with the languages and the attacks" width="800"></p>
+<p align="center"><em>Figure 2 — Setting up the match on the Administrator side.</em></p>
 
 ### 4.6 Server audit
 
@@ -159,6 +175,42 @@ The author analysed the server with Ghidra and listed 16 problems. The agent rep
 | `445c00e` | 23/12/2026 | 4,096 slots, a match in use is never wiped, hashing outside the lock |
 | `1c63d1f` | 23/12/2026 | Impostor kept secret, screens that unlock and warn when an action fails |
 | `b021ed9` | 23/12/2026 | Out-of-bounds write in the DoS defender bot |
+| `be313c4`, `92df2e4`, `c985510` | 23/12/2026 | Audit report and updates to the other reports |
+
+Delivered in pull request [Udinocraft/CrackLab#9](https://github.com/Udinocraft/CrackLab/pull/9).
+
+### 4.7 Banner and screenshots of the current version
+
+| Commit | Date | Contribution |
+|---|---|---|
+| `d925149` | 29/12/2026 | New banner in the README and screenshots of the current version, with SQL injection and the Administrator |
+| `ae2dd16` | 29/12/2026 | The reports' 26 screenshots redone in both languages, and the sharing image with the three sides |
+
+Delivered in pull request [Udinocraft/CrackLab#11](https://github.com/Udinocraft/CrackLab/pull/11).
+
+### 4.8 Inspirations report
+
+On 30/12/2026, the author asked for a report on the project's inspirations and for the others to be updated.
+
+| Part | What was done |
+|---|---|
+| New report | [Inspirations](Inspirations.md), in both languages: THC-Hydra, the book *Técnicas para Hackers* (the author sent the cover) and hide-and-seek |
+| Research | Facts about the tool and the book checked in public sources; the author's words, in the old reports kept in the Git history |
+| Images | An opening composition and 4 new screenshots in each language |
+| Other reports and README | Compared with the code and corrected where they were out of date |
+| Live site | Checked again, with matches played to the end in the five modes ([details](Vercel.md#10-checks-in-production)) |
+
+### 4.9 In numbers
+
+| Measure | Value |
+|---|---|
+| Agent commits on `main` up to 29/12/2026 | 36 |
+| Pull requests up to 29/12/2026 | 7 (#3, #4, #5, #6, #8, #9 and #11), all merged by the author |
+| Project C code | 4,648 lines |
+| JavaScript / CSS | 2,683 / 499 lines |
+| Languages | 16, with 817 text keys |
+| Automated tests | 54 |
+| Screenshots for the README and the reports | 40 (Portuguese and English) |
 
 ---
 
@@ -174,6 +226,7 @@ The author analysed the server with Ghidra and listed 16 problems. The agent rep
 | Scoreboard | Global on the server; per player | **Per player**, in the browser | **Author** (question with options) |
 | Service for the C code | Render, Fly.io, Railway | **Render**: free plan, Docker, configuration in the repository | Agent, with the author informed |
 | Texts | In the C code; in the browser | **In the browser**: the C code returns keys, the interface translates them | Agent |
+| Administrator side | Simulate in JavaScript; simulate on the C server | **On the server**, in a single call: it uses the rules the four attacks already had, and the browser only animates | Proposed by the agent, approved by the author |
 
 ---
 
@@ -184,11 +237,14 @@ The author analysed the server with Ghidra and listed 16 problems. The agent rep
 | Terminal (bash) | Reading the code, running commands, scripts |
 | Git and GitHub | Commits, the working branch, pull requests |
 | CMake and GCC | Compiling with `-Wall -Wextra` |
+| Python's `unittest` | A suite of 54 tests: starts the server, plays through the API and runs test programs in C |
+| AddressSanitizer, UBSan, LeakSanitizer, ThreadSanitizer and Valgrind | Looking for memory errors and race conditions in the server |
 | Chromium + Playwright | Opening the game in a headless browser, playing whole matches, taking screenshots |
 | Docker | Building and running the same image Render uses |
 | Python | Validating the 16 language files; processing images (Pillow); editing files safely |
 | Vercel integration (MCP) | Creating the `cracklab` project, listing deployments, checking the live site |
 | pdftotext | Reading the old reports (version 2.1) before replacing them |
+| Web research | Checking the facts about THC-Hydra, the book and the laws quoted in the Inspirations report |
 
 ---
 
@@ -197,7 +253,8 @@ The author analysed the server with Ghidra and listed 16 problems. The agent rep
 | Test | What it checked | Result |
 |---|---|---|
 | Build | No errors and no warnings with `-Wall -Wextra` | ✅ |
-| Browser "monkey" test | A Playwright script plays whole matches by clicking random options, in all 8 modes (4 attacks × 2 sides), in several languages and difficulty levels, and records console errors | ✅ Matches finish, no errors |
+| Automated suite | 54 tests: API, whole matches, memory, simulated failures, texts and languages ([list](Code.md#91-automated-tests)) | ✅ All pass |
+| Browser "monkey" test | A Playwright script plays whole matches by clicking random options, in the 4 attacks, on both sides, and on the Administrator side, in several languages and difficulty levels, and records console errors | ✅ Matches finish, no errors |
 | Scoreboard | Each match appears in `localStorage` with the correct side, attack, difficulty and name | ✅ |
 | Languages | A script compares every file with `pt-BR`: missing keys, extra keys, mismatched `{n}` placeholders | ✅ 16 valid files |
 | Arabic text | Right-to-left layout | ✅ |
@@ -205,6 +262,7 @@ The author analysed the server with Ghidra and listed 16 problems. The agent rep
 | Docker | `docker build` and `docker run` with `PORT=10000` | ✅ |
 | Local mode | Request with `Host: evil.com` | ✅ `403` |
 | Production | `/api/estado` through the Vercel domain reaches Render | ✅ |
+| Matches on the live site | On 30/12/2026, 7 matches to the end in the five modes, in a browser | ✅ No console errors |
 | SEO | Title, CSP without errors alongside the JSON-LD, `robots.txt`, `sitemap.xml` and image all answering 200 | ✅ |
 
 ---
@@ -224,9 +282,11 @@ The audit's problems are in [their own report](Audit.md). These are the ones fro
 | Render could not find `render.yaml` | The file only existed on the branch, not on `main` | Pull request merged before setting up the Blueprint |
 | Render only listed files at the root | `Dockerfile` was in `CrackLab/` | `Dockerfile` moved to the root |
 | "null" next to "Free points" in DoS | DOM `append()` writes `null` as text (the `el()` helper skips it, `append` does not) | `null` replaced with `''` on both DoS screens; a scan confirmed there were no other cases |
+| Replies that made no sense in social engineering ([Udinocraft/CrackLab#7](https://github.com/Udinocraft/CrackLab/issues/7)) | The reply depended only on the step of the chat, so several options got the text written for another one | The reply depends on the option sent, and a test plays every path |
+| An Administrator match appeared on top of another screen | The player left while the server was still answering | An answer that arrives later is discarded |
 
 <p align="center"><img src="../../assets/docs/en-GB/dos_invasor.png" alt="Invader DoS screen after the fix" width="800"></p>
-<p align="center"><em>Figure 2 — The Invader's DoS screen after the fix: "Wave 1 of 5 · Free points: 0".</em></p>
+<p align="center"><em>Figure 3 — The Invader's DoS screen after the fix: "Wave 1 of 5 · Free points: 0".</em></p>
 
 ---
 
@@ -250,7 +310,7 @@ On top of that, the server itself received real protections (see the [HTTP repor
 | Limit | Consequence for the project |
 |---|---|
 | No access to the author's personal accounts | Creating the Render service, verifying the site with Google and merging the pull requests stayed with the author |
-| The session's network only reaches some addresses | Tests of the live site were run through the Vercel integration |
+| The session's network only reaches some addresses | At deployment, the live site could only be checked through the Vercel integration. On 30/12/2026, it was played directly in a browser |
 | AI-made translations | The 15 languages other than Portuguese should be reviewed by native speakers |
 | It does not play like a person | Automated tests make sure nothing breaks; how fun and balanced the game is was judged by the author |
 | It can make mistakes | That is why all work went through testing and the author's review before merging |
@@ -261,10 +321,11 @@ On top of that, the server itself received real protections (see the [HTTP repor
 
 | Version | Tool | Role |
 |---|---|---|
+| 1.0 | Claude (Anthropic), in chat | Initial construction of the code, analysis of implementations and corrections |
 | 2.0 and 2.1 | Grok (xAI) | Second opinion on design decisions (e.g. replacing djb2 with SHA-256) |
 | 2.0 and 2.1 | Claude (Anthropic), in chat | Writing the reports and implementing the 2.1 code changes |
 | 2.0 and 2.1 | ChatGPT (OpenAI) | Organising the GitHub repository |
-| **3.0** | **Claude Code (Anthropic)**, agent | Rewrite for the web, C server, translations, deployment, SEO and these reports |
+| **3.0** | **Claude Code (Anthropic)**, agent | Rewrite for the web, C server, Administrator side, audit, translations, deployment, SEO and these reports |
 
 In version 3.0, AI stopped being only a support chat and started working as an **agent inside the repository**, with the author always setting the direction and approving each delivery.
 
