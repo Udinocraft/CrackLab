@@ -33,7 +33,7 @@ No CrackLab, o agente rodou em **sessões na nuvem**, cada uma num container iso
 |---|---|
 | Ambiente | Container Linux na nuvem, com acesso ao repositório do GitHub |
 | Branches de trabalho | Uma por etapa, sempre com o prefixo `claude/` |
-| Entrega | Commits na branch da etapa → pull request → **merge feito pelo autor** |
+| Entrega | Commits na branch da etapa → pull request → **merge com a autorização do autor** |
 | Integrações | GitHub (commits e pull requests) e Vercel (criação e consulta do projeto) |
 | Idioma da conversa | Português |
 
@@ -61,7 +61,7 @@ No CrackLab, o agente rodou em **sessões na nuvem**, cada uma num container iso
 | Aviso das respostas sem sentido na engenharia social | ✅ | Correção e testes |
 | Lado Administrador: design, simulação, interface e traduções | Aprovação do design | ✅ |
 | Escolha das inspirações (THC-Hydra e *Técnicas para Hackers*) | ✅ | Pesquisa das fontes e relatório |
-| Merge dos pull requests na `main` | ✅ | |
+| Merge dos pull requests na `main` | ✅ decide | Só quando o autor pede |
 | Estes relatórios | Pedido e revisão | ✅ |
 
 ---
@@ -79,7 +79,7 @@ flowchart LR
     T -- "falhou" --> I
     T -- "passou" --> C["Commit na branch<br/>claude/…"]
     C --> PR["Pull request"]
-    PR --> M["Revisão e merge<br/>pelo autor"]
+    PR --> M["Revisão do autor<br/>e merge autorizado"]
 ```
 
 Regras seguidas durante o trabalho:
@@ -87,7 +87,7 @@ Regras seguidas durante o trabalho:
 | Regra | Por quê |
 |---|---|
 | Nunca enviar direto para a `main` | O autor revisa tudo antes de entrar no projeto |
-| Merge sempre feito pelo autor | O agente propõe num pull request; quem aceita é o dono do projeto |
+| Merge só com a autorização do autor | O agente propõe num pull request; quem aceita é o dono do projeto |
 | Perguntar antes de decisões de arquitetura | Mudanças grandes têm de ser escolha do dono do projeto |
 | Testar antes de dizer que funciona | Cada entrega foi compilada e testada no navegador |
 | Manter tudo simulado | O jogo ensina defesa; nada pode funcionar como ferramenta de ataque real |
@@ -200,12 +200,14 @@ Em 30/12/2026, o autor pediu um relatório sobre as inspirações do projeto e a
 | Outros relatórios e README | Comparados com o código e corrigidos onde estavam desatualizados |
 | Site no ar | Conferido de novo, com partidas até o fim nos cinco modos ([detalhes](Vercel.md#10-verificação-em-produção)) |
 
+Entregue no pull request [Udinocraft/CrackLab#12](https://github.com/Udinocraft/CrackLab/pull/12). O agente fez o merge a pedido do autor.
+
 ### 4.9 Em números
 
 | Medida | Valor |
 |---|---|
 | Commits do agente na `main` até 29/12/2026 | 36 |
-| Pull requests até 29/12/2026 | 7 (#3, #4, #5, #6, #8, #9 e #11), todos com merge feito pelo autor |
+| Pull requests até 29/12/2026 | 7 (#3, #4, #5, #6, #8, #9 e #11), todos com merge feito pela conta do autor |
 | Código C próprio | 4.648 linhas |
 | JavaScript / CSS | 2.683 / 499 linhas |
 | Idiomas | 16, com 817 chaves de texto |
@@ -309,7 +311,7 @@ Além disso, o próprio servidor recebeu proteções reais (ver [relatório HTTP
 
 | Limite | Consequência no projeto |
 |---|---|
-| Não acessa contas pessoais do autor | Criar o serviço no Render, verificar o site no Google e fazer o merge dos pull requests ficaram com o autor |
+| Não acessa contas pessoais do autor | Criar o serviço no Render e verificar o site no Google ficaram com o autor |
 | Rede da sessão restrita a alguns endereços | Na publicação, o site só pôde ser conferido pela integração da Vercel. Em 30/12/2026, foi jogado direto num navegador |
 | Traduções feitas por IA | Os 15 idiomas além do português devem ser revisados por falantes nativos |
 | Não joga como uma pessoa | Os testes automáticos garantem que nada quebra; a diversão e o equilíbrio do jogo foram avaliados pelo autor |

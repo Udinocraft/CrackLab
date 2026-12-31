@@ -33,7 +33,7 @@ In CrackLab, the agent ran in **cloud sessions**, each in an isolated container 
 |---|---|
 | Environment | Linux container in the cloud, with access to the GitHub repository |
 | Working branches | One per stage, always with the `claude/` prefix |
-| Delivery | Commits on the stage's branch → pull request → **merged by the author** |
+| Delivery | Commits on the stage's branch → pull request → **merged with the author's approval** |
 | Integrations | GitHub (commits and pull requests) and Vercel (creating and inspecting the project) |
 | Conversation language | Portuguese |
 
@@ -61,7 +61,7 @@ In CrackLab, the agent ran in **cloud sessions**, each in an isolated container 
 | Reporting the replies that made no sense in social engineering | ✅ | Fix and tests |
 | Administrator side: design, simulation, interface and translations | Design approval | ✅ |
 | Choice of the inspirations (THC-Hydra and *Técnicas para Hackers*) | ✅ | Source research and report |
-| Merging the pull requests into `main` | ✅ | |
+| Merging the pull requests into `main` | ✅ decides | Only when the author asks |
 | These reports | Request and review | ✅ |
 
 ---
@@ -79,7 +79,7 @@ flowchart LR
     T -- "failed" --> I
     T -- "passed" --> C["Commit on the branch<br/>claude/…"]
     C --> PR["Pull request"]
-    PR --> M["Review and merge<br/>by the author"]
+    PR --> M["Author's review<br/>and approved merge"]
 ```
 
 Rules followed during the work:
@@ -87,7 +87,7 @@ Rules followed during the work:
 | Rule | Why |
 |---|---|
 | Never push straight to `main` | The author reviews everything before it enters the project |
-| Merging is always done by the author | The agent proposes in a pull request; the project owner accepts it |
+| Merging only with the author's approval | The agent proposes in a pull request; the project owner accepts it |
 | Ask before architecture decisions | Large changes must be the project owner's choice |
 | Test before saying it works | Every delivery was compiled and tested in the browser |
 | Keep everything simulated | The game teaches defence; nothing may work as a real attack tool |
@@ -200,12 +200,14 @@ On 30/12/2026, the author asked for a report on the project's inspirations and f
 | Other reports and README | Compared with the code and corrected where they were out of date |
 | Live site | Checked again, with matches played to the end in the five modes ([details](Vercel.md#10-checks-in-production)) |
 
+Delivered in pull request [Udinocraft/CrackLab#12](https://github.com/Udinocraft/CrackLab/pull/12). The agent did the merge at the author's request.
+
 ### 4.9 In numbers
 
 | Measure | Value |
 |---|---|
 | Agent commits on `main` up to 29/12/2026 | 36 |
-| Pull requests up to 29/12/2026 | 7 (#3, #4, #5, #6, #8, #9 and #11), all merged by the author |
+| Pull requests up to 29/12/2026 | 7 (#3, #4, #5, #6, #8, #9 and #11), all merged from the author's account |
 | Project C code | 4,648 lines |
 | JavaScript / CSS | 2,683 / 499 lines |
 | Languages | 16, with 817 text keys |
@@ -309,7 +311,7 @@ On top of that, the server itself received real protections (see the [HTTP repor
 
 | Limit | Consequence for the project |
 |---|---|
-| No access to the author's personal accounts | Creating the Render service, verifying the site with Google and merging the pull requests stayed with the author |
+| No access to the author's personal accounts | Creating the Render service and verifying the site with Google stayed with the author |
 | The session's network only reaches some addresses | At deployment, the live site could only be checked through the Vercel integration. On 30/12/2026, it was played directly in a browser |
 | AI-made translations | The 15 languages other than Portuguese should be reviewed by native speakers |
 | It does not play like a person | Automated tests make sure nothing breaks; how fun and balanced the game is was judged by the author |
