@@ -207,6 +207,7 @@ main { padding: clamp(20px, 4vw, 48px) clamp(16px, 4vw, 40px) 80px; max-width: 1
 /* Medidor de forca */
 .medidor { height: 12px; border-radius: 99px; background: var(--tinta-2); overflow: hidden; margin: 8px 0 10px; }
 .medidor span { display: block; height: 100%; width: 0; transition: width .25s ease, background .25s ease; }
+[dir="rtl"] .medidor { direction: ltr; transform: scaleX(-1); }   /* enche e muda de cor no sentido da leitura */
 .forca-0 { background: var(--ataque); }
 .forca-1 { background: var(--alerta); }
 .forca-2 { background: var(--defesa); }
@@ -325,7 +326,7 @@ main { padding: clamp(20px, 4vw, 48px) clamp(16px, 4vw, 40px) 80px; max-width: 1
 .cel-topo .btn-voltar { background: none; border: 0; color: #fff; font-size: 1.3rem; cursor: pointer; padding: 2px 6px; }
 [dir="rtl"] .btn-voltar { transform: scaleX(-1); }
 .cel-lista { list-style: none; margin: 0; padding: 0; overflow: auto; flex: 1; }
-.cel-lista button { width: 100%; display: grid; grid-template-columns: 44px 1fr auto; gap: 10px; align-items: center; padding: 12px 14px; background: #fff; border: 0; border-bottom: 1px solid #E4E8EE; cursor: pointer; text-align: start; color: #18202C; }
+.cel-lista button { width: 100%; display: grid; grid-template-columns: 44px 1fr auto; gap: 10px; align-items: center; padding: 10px 14px; background: #fff; border: 0; border-bottom: 1px solid #E4E8EE; cursor: pointer; text-align: start; color: #18202C; }
 .cel-lista button:hover { background: #F7F9FC; }
 .avatar { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; color: #fff; font-family: var(--fonte-display); }
 .cel-nome { font-weight: 600; display: block; }
@@ -352,11 +353,24 @@ main { padding: clamp(20px, 4vw, 48px) clamp(16px, 4vw, 40px) 80px; max-width: 1
 .suspeita { margin: 10px 0 18px; }
 .suspeita .medidor span { background: linear-gradient(90deg, var(--defesa), var(--alerta) 50%, var(--ataque)); }
 .personas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
-.persona { text-align: start; padding: 18px; border-radius: var(--r-med); background: var(--painel); border: 1px solid var(--linha); cursor: pointer; display: grid; gap: 8px; }
+.persona { text-align: start; padding: 18px; border-radius: var(--r-med); background: var(--painel); border: 1px solid var(--linha); cursor: pointer; display: grid; gap: 8px; align-content: start; }
 .persona:hover, .persona:focus-visible { border-color: var(--lado); }
+.persona[aria-checked="true"] { border-color: var(--alerta); background: color-mix(in srgb, var(--alerta) 8%, var(--painel)); }
+.persona:disabled { cursor: default; opacity: .6; }
 .persona .avatar { width: 52px; height: 52px; font-size: 1.2rem; }
 .persona h3 { margin: 0; }
 .persona p { margin: 0; color: var(--texto-2); font-size: .93rem; }
+.alvo .resistencia { min-width: 7.5rem; text-align: end; font-size: .9rem; color: var(--texto-2); }
+.alvo .medidor { display: block; height: 6px; margin: 6px 0 0; background: var(--painel); }
+.alvo .medidor span { background: linear-gradient(90deg, var(--defesa), var(--alerta) 50%, var(--ataque)); background-size: 7.5rem 100%; }
+.ranking { list-style: none; margin: 0; padding: 0; counter-reset: lugar; }
+.ranking .alvo { grid-template-columns: auto auto 1fr auto; cursor: default; }
+.ranking .alvo::before { counter-increment: lugar; content: counter(lugar); min-width: 1.6rem; text-align: center; color: var(--texto-3); font-family: var(--fonte-display); font-size: 1.1rem; }
+.ranking .alvo[aria-current] { border-color: var(--alerta); background: rgba(255, 194, 75, .08); }
+.roleta { display: inline-flex; align-items: center; gap: 14px; min-width: min(20rem, 100%); padding: 14px 18px; border: 1px dashed var(--linha); border-radius: var(--r-med); background: var(--tinta-2); }
+.roleta b { font-family: var(--fonte-display); font-size: 1.5rem; }
+.roleta .avatar { width: 56px; height: 56px; font-size: 1.4rem; }
+.roleta.saiu { border: 1px solid var(--alerta); background: rgba(255, 194, 75, .08); }
 .sinais { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
 .sinais li { padding: 12px 14px; background: var(--tinta-2); border-radius: var(--r-peq); border-inline-start: 4px solid var(--alerta); }
 .sinais b { display: block; }
@@ -450,6 +464,17 @@ main { padding: clamp(20px, 4vw, 48px) clamp(16px, 4vw, 40px) 80px; max-width: 1
 .opcao-dif b { font-family: var(--fonte-display); font-size: 1.1rem; }
 .opcao-dif small { color: var(--texto-2); display: block; }
 .opcao-dif .tempo { font-family: var(--fonte-display); color: var(--alerta); font-size: 1.2rem; }
+.resumo { margin: 0 0 18px; }
+.resumo div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 16px; padding: 10px 0; border-bottom: 1px solid var(--linha); }
+.resumo dt { color: var(--texto-2); }
+.resumo dd { margin: 0; font-weight: 600; }
+.contatos-ctrl { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
+.contatos-ctrl .btn { font-size: 1.05rem; min-width: 46px; min-height: 46px; }
+.contatos-ctrl output { font-size: 2.2rem; }
+.contatos-ctrl [aria-pressed="true"] { border-color: var(--alerta); color: var(--alerta); }
+.contatos-ctrl + .nota { margin-bottom: 0; }
+.bloco + .config { margin-top: 22px; }
+.config > .bloco { margin-top: 0; }
 .idiomas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .idioma { padding: 10px 12px; border-radius: var(--r-peq); border: 1px solid var(--linha); background: var(--tinta-2); cursor: pointer; text-align: start; }
 .idioma[aria-checked="true"] { border-color: var(--alerta); color: var(--alerta); }
@@ -493,6 +518,9 @@ main { padding: clamp(20px, 4vw, 48px) clamp(16px, 4vw, 40px) 80px; max-width: 1
 @media (max-width: 480px) {
   .lista-modos, .site-cartoes { grid-template-columns: 1fr; }
   .marca-nome { display: none; }
+  .alvo { grid-template-columns: auto 1fr; row-gap: 8px; }
+  .ranking .alvo { grid-template-columns: auto auto 1fr; }
+  .alvo .resistencia { grid-column: -2; justify-self: start; text-align: start; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; }

@@ -116,7 +116,7 @@ function montar(ctx) {
   const ataques = el('div', { class: 'adm-opcoes adm-ataques', role: 'group', 'aria-label': t('ad.atq.titulo') });
   ATAQUES.forEach((id, a) => {
     const b = el('button', { type: 'button', class: 'adm-opcao adm-ataque', onclick: () => alternarAtaque(a) },
-      icone(id), el('span', {}, el('b', {}, nomeAtaque(a)), el('small', {}, t(`ad.a.${id}.d`, { alvo: t('se.i.alvo') }))));
+      icone(id), el('span', {}, el('b', {}, nomeAtaque(a)), el('small', {}, t(`ad.a.${id}.d`, { alvo: t('se.a.marina') }))));
     botoesAtaque.push(b);
     ataques.append(b);
   });
@@ -394,17 +394,18 @@ async function assistir(ctx) {
 
   async function cenaSocial(a) {
     const persona = t(`se.p.${a.persona}`);
+    const alvo = { alvo: t('se.a.marina') };
     cels.iniciar(a.persona, persona);
     linha(t('ad.t.se.disfarce', { p: persona }), 'cmd');
     await ex.pausa(500);
     for (let i = 0; i < a.conversa.length; i++) {
       const m = a.conversa[i];
       const ultima = i === a.conversa.length - 1;
-      cels.mensagem('invasor', t(m.enviada));
+      cels.mensagem('invasor', t(m.enviada, alvo));
       linha(t('ad.t.se.enviou'), '');
       await cels.digitando(ex, 'vitima', 900);
-      if (ultima) cels.sistema(t(m.resposta), a.sucesso ? 'mal' : 'ok');
-      else cels.mensagem('vitima', t(m.resposta));
+      if (ultima) cels.sistema(t(m.resposta, alvo), a.sucesso ? 'mal' : 'ok');
+      else cels.mensagem('vitima', t(m.resposta, alvo));
       linha(t('ad.t.se.susp', { n: fmtNum(Math.min(100, m.suspeita), 0) }), m.desconfiada ? 'ok' : 'info');
       await ex.pausa(500);
     }
@@ -492,7 +493,7 @@ function legendaGrafico() {
 // Dois celulares lado a lado: o da vitima (Marina) e o do invasor.
 // Cada mensagem aparece nos dois, do ponto de vista de cada um.
 function criarCelulares() {
-  const marina = t('se.i.alvo');
+  const marina = t('se.a.marina');
   const topoVitima = el('div', { class: 'cel-topo' }, el('h3', {}, '…'));
   const topoInvasor = el('div', { class: 'cel-topo' }, avatar('marina', marina), el('h3', {}, marina));
   const convVitima = el('div', { class: 'conversa', 'aria-live': 'polite' }, el('div', { class: 'bolha sistema' }, t('ad.cel.aguardando')));

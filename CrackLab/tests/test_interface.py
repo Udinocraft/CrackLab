@@ -10,7 +10,7 @@ import shutil
 import subprocess
 import unittest
 
-from conversas import chaves_internas, codigo
+from conversas import INTERNA, chaves_internas, codigo
 from servidor import PASTA_WEB, Servidor, idiomas
 
 # Carrega i18n.js com os arquivos do disco e traduz cada chave recebida, em cada idioma.
@@ -23,9 +23,19 @@ const i18n = await import(`file://${web}/js/i18n.js`);
 const saida = {};
 for (const idioma of pedido.idiomas) {
   await i18n.carregarIdioma(idioma);
-  saida[idioma] = pedido.chaves.map((c) => i18n.t(c));
+  saida[idioma] = pedido.chaves.map((c) => i18n.t(c, pedido.params));
 }
 console.log(JSON.stringify(saida));
+"""
+
+# O que social-config.js manda no pedido, para cada valor salvo no navegador.
+AJUSTES = """
+const [web, pedido] = [process.argv[1], JSON.parse(process.argv[2])];
+const ajustes = await import(`file://${web}/js/social-config.js`);
+console.log(JSON.stringify(pedido.map(({ estado, salvo }) => {
+  globalThis.localStorage = { getItem: () => salvo };
+  return [ajustes.ajustesDoPedido(estado), ajustes.nivelBot(estado), estado.social ? ajustes.totalContatos(estado) : 0];
+})));
 """
 
 
@@ -33,6 +43,19 @@ def tem_node():
     node = shutil.which("node")
     return node and int(subprocess.run([node, "-p", "process.versions.node.split('.')[0]"],
                                        capture_output=True, text=True).stdout or 0) >= 22
+
+
+def rodar_js(programa, *argumentos, entrada=None):
+    r = subprocess.run([shutil.which("node"), "--input-type=module", "-e", programa, PASTA_WEB, *argumentos],
+                       input=entrada, capture_output=True, text=True, timeout=60)
+    if r.returncode != 0:
+        raise AssertionError(r.stderr)
+    return json.loads(r.stdout)
+
+
+def traduzir(chaves, params=None):
+    """{idioma: [texto de cada chave]}, pelo t() da interface."""
+    return rodar_js(TRADUTOR, entrada=json.dumps({"idiomas": list(idiomas()), "chaves": chaves, "params": params}))
 
 
 class TestTextos(unittest.TestCase):
@@ -83,16 +106,54 @@ class TestTextos(unittest.TestCase):
         """A Vercel publica antes do Render: por alguns minutos a interface nova fala
         com o servidor anterior, que manda a chave interna em vez do codigo."""
         antigas = list(chaves_internas())
-        pedido = {"idiomas": list(idiomas()), "chaves": antigas + [codigo(k) for k in antigas] + ["nav.voltar", "nao.existe"]}
-        r = subprocess.run([shutil.which("node"), "--input-type=module", "-e", TRADUTOR, PASTA_WEB],
-                           input=json.dumps(pedido), capture_output=True, text=True, timeout=60)
-        self.assertEqual(r.returncode, 0, r.stderr)
-        for cod, textos in json.loads(r.stdout).items():
+        for cod, textos in traduzir(antigas + [codigo(k) for k in antigas] + ["nav.voltar", "nao.existe"]).items():
             with self.subTest(idioma=cod):
                 n = len(antigas)
                 self.assertEqual(textos[:n], textos[n:2 * n])
                 self.assertEqual([x for x in textos[:2 * n] if x.startswith("se.")], [])
                 self.assertEqual(textos[-1], "nao.existe")
+
+    def test_marcas_de_concordancia(self):
+        """"{g:atenta|atento}" concorda com o alvo do Invasor: so os textos dele sabem de quem falam."""
+        for cod, d in idiomas().items():
+            for chave, texto in d.items():
+                marcas = re.findall(r"\{g:[^{|}]*\|[^{|}]*\}", texto)
+                with self.subTest(idioma=cod, chave=INTERNA.get(chave, chave)):
+                    self.assertEqual(texto.count("{g:"), len(marcas), texto)
+                    self.assertTrue(not marcas or INTERNA.get(chave, chave).startswith("se.i."), texto)
+
+    @unittest.skipUnless(tem_node(), "sem Node 22+")
+    def test_textos_do_invasor_com_cada_alvo(self):
+        """Nome e concordancia entram no lugar, e nenhuma marca sobra na tela."""
+        chaves = [k for k in idiomas()["pt-BR"] if INTERNA.get(k, k).startswith(("se.i.", "se.a."))]
+        sem_par = re.compile(r"\{(g:|alvo)|[|]")
+        ela, ele, ninguem = (traduzir(chaves, p) for p in ({"alvo": "Xis", "g": "f"}, {"alvo": "Xis", "g": "m"}, None))
+        for cod in ela:
+            with self.subTest(idioma=cod):
+                self.assertEqual([x for x in ela[cod] + ele[cod] if sem_par.search(x)], [])
+                self.assertEqual([x for x in ninguem[cod] if "{g:" in x], [])   # sem saber: o feminino
+                self.assertTrue(any("Xis" in x for x in ele[cod]))
+        self.assertEqual({cod for cod in ela if ela[cod] != ele[cod]},
+                         {"ar", "es", "es-419", "fr", "it", "ko", "pt-BR", "pt-PT", "ru"})
+
+    @unittest.skipUnless(tem_node(), "sem Node 22+")
+    def test_ajustes_da_engenharia_social(self):
+        """O que foi salvo no navegador so vale dentro da faixa, e um servidor anterior nao recebe nada."""
+        padrao = {"contatos": 0, "inteligencia": -1, "dialogo": 1}
+        casos = [(None, padrao), ("nao e json", padrao), ("null", padrao), ("[1,2]", padrao), ("7", padrao),
+                 ('{"contatos":7,"inteligencia":0,"dialogo":2}', {"contatos": 7, "inteligencia": 0, "dialogo": 2}),
+                 ('{"contatos":2,"inteligencia":4,"dialogo":-1}', padrao),
+                 ('{"contatos":11,"inteligencia":"3","dialogo":1.5}', padrao),
+                 ('{"contatos":10}', {**padrao, "contatos": 10})]
+        with Servidor() as srv:
+            estado = {**srv.get("/api/estado"), "dificuldade": 2}
+        antigo = {k: v for k, v in estado.items() if k != "social"}
+        saida = rodar_js(AJUSTES, json.dumps([{"estado": e, "salvo": s} for e in (estado, antigo) for s, _ in casos]))
+        for (salvo, vale), novo, velho in zip(casos, saida, saida[len(casos):]):
+            with self.subTest(salvo=salvo):
+                nivel = 2 if vale["inteligencia"] < 0 else vale["inteligencia"]
+                self.assertEqual(novo, [vale, nivel, vale["contatos"] or estado["dificuldades"][2]["contatos"]])
+                self.assertEqual(velho, [{}, 2, 0])
 
 
 if __name__ == "__main__":

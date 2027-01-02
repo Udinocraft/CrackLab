@@ -20,6 +20,18 @@ export function el(tag, attrs = {}, ...filhos) {
 
 export function limpar(no) { while (no.firstChild) no.removeChild(no.firstChild); return no; }
 
+// Botoes em que so um fica marcado. opcoes = [{ valor, classe, dentro: [nos] }]
+export function grupoRadio(attrs, opcoes, atual, aoEscolher) {
+  const botoes = opcoes.map((o) => el('button', {
+    type: 'button', role: 'radio', class: o.classe, 'aria-checked': String(o.valor === atual),
+    onclick: () => {
+      botoes.forEach((b, i) => b.setAttribute('aria-checked', String(opcoes[i] === o)));
+      aoEscolher(o.valor);
+    },
+  }, o.dentro));
+  return el('div', { role: 'radiogroup', ...attrs }, botoes);
+}
+
 export const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
 
 export const reduzMovimento = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;

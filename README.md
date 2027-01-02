@@ -100,7 +100,7 @@ A interface de terminal (`Menu.c`, `Perfil.c`, `Bruteforce.c`, `Idioma.c`, `Core
 | 🔓 **Força bruta** | Crie uma senha antes do tempo acabar. Ela é guardada com Argon2id e o jogo estima quanto tempo um atacante levaria para encontrá-la. | O bot cria uma senha. Monte o plano de ataque (classes de caracteres e comprimentos): estreito demais pode não cobrir a senha; largo demais demora além da janela de ataque. |
 | 💉 **SQL injection** | Antes de cada rodada, compre defesas para o banco de dados (consultas parametrizadas, privilégio mínimo, WAF...). Seus dados precisam sobreviver a todas as rodadas. | O bot protegeu o site com defesas escondidas. Cada tentativa testa uma técnica; o reconhecimento revela uma defesa, mas gasta uma tentativa. |
 | 🌊 **DoS** | São 5 ondas de tráfego. Escolha defesas dentro do orçamento (CDN, cache, limite de requisições...) e mantenha a disponibilidade média em 75% ou mais. | Distribua pontos entre três vetores a cada onda. O bot reage ao que você fez na onda anterior. |
-| 💬 **Engenharia social** | Você tem o painel do seu site e um celular no canto da tela. Mãe, irmão, uma amiga e o suporte da hospedagem mandam mensagens; um deles é um impostor querendo dados do site. Responda escolhendo opções, ligue para o número que você já tinha salvo para conferir e denuncie quem for o impostor. | Os papéis se invertem: escolha um disfarce (primo, suporte, colega de trabalho) e tente conseguir o código de verificação da Marina sem levantar suspeita. No fim, o jogo mostra os sinais de alerta que você deixou. |
+| 💬 **Engenharia social** | Você tem o painel do seu site e um celular no canto da tela. De 3 a 10 contatos mandam mensagens (família, amiga, suporte, sócia, cliente, contador, banco, transportadora); um deles é um impostor querendo dados do site. Responda escolhendo opções, ligue para o número que você já tinha salvo para conferir e denuncie quem for o impostor. | Os papéis se invertem: escolha um disfarce (primo, suporte, colega de trabalho) e tente conseguir o código de verificação do alvo sem levantar suspeita. Em Easy e Ok você escolhe o alvo; em Hard e Ultra Hard ele é sorteado. No fim, o jogo mostra os sinais de alerta que você deixou. |
 
 Depois de cada partida dá para jogar de novo, trocar de lado ou escolher outro ataque. O placar no topo funciona como um cabo de guerra entre Vítima e Invasor, e a tela **Placar** mostra vitórias, derrotas, sequências e as últimas partidas.
 
@@ -119,17 +119,29 @@ No placar, as partidas do Administrador ganham etiqueta roxa. Aposta certa conta
 
 ## ⚙️ Dificuldades
 
-| Dificuldade | Tempo por decisão | Na engenharia social |
-|---|---:|---|
-| 🟢 Easy | 60 segundos | Bot iniciante |
-| 🟡 Ok | 30 segundos | Bot intermediário |
-| 🔴 Hard | 10 segundos | Bot esperto |
-| 🟣 Ultra Hard | 3 segundos | Bot experiente |
+| Dificuldade | Tempo por decisão | Engenharia social: bots | Contatos | Alvo do Invasor |
+|---|---:|---|---:|---|
+| 🟢 Easy | 60 segundos | Iniciantes | 5 | Você escolhe |
+| 🟡 Ok | 30 segundos | Intermediários | 6 | Você escolhe |
+| 🔴 Hard | 10 segundos | Espertos | 8 | Sorteado |
+| 🟣 Ultra Hard | 3 segundos | Experientes | 10 | Sorteado |
 
 - Em força bruta, SQL injection e DoS, a dificuldade define o tempo de cada decisão.
 - Em Hard e Ultra Hard, o medidor de força da senha some e as pistas diminuem.
-- **A engenharia social não tem cronômetro.** A dificuldade vira só o nível do bot: quanto mais alto, mais convincente o impostor (no lado Vítima) e mais desconfiada a Marina (no lado Invasor).
+- **A engenharia social não tem cronômetro.** Nela, a dificuldade muda o número de contatos, as suas chances e o nível dos bots: quanto mais alto, mais convincente o impostor (no lado Vítima) e mais desconfiado o alvo (no lado Invasor).
 - **O lado Administrador ignora a dificuldade.** Os dois bots jogam em nível intermediário, com um pouco de sorte em cada partida.
+
+### 💬 Configurar engenharia social
+
+Nas Configurações, o botão **Configurar engenharia social** ajusta esse modo sem mexer na dificuldade:
+
+| Ajuste | Opções |
+|---|---|
+| **Contatos** | De 3 a 10, ou automático (segue a dificuldade). Como Vítima, é quem manda mensagem; como Invasor, são os alvos possíveis. |
+| **Inteligência dos bots** | Iniciante, Intermediário, Esperto, Experiente ou automática (segue a dificuldade). |
+| **Diálogo dos bots** | Pouco (vão direto ao ponto), Normal ou Bastante (puxam assunto antes de pedir algo). |
+
+Em **Hard** e **Ultra Hard**, o Invasor não escolhe quem atacar: o alvo sai num sorteio, e logo abaixo o jogo mostra quem é mais difícil de enganar.
 
 ## 🌍 Idiomas
 
@@ -172,9 +184,19 @@ Os textos ficam em `CrackLab/web/i18n/*.json`. Variantes regionais (pt-PT, en-GB
 <p align="center"><em>SQL injection (Vítima): defesas à venda, integridade dos dados e o que cada ataque conseguiu.</em></p>
 
 <p align="center">
-  <img src="assets/web_engenharia_social.png" alt="Engenharia social, lado Vítima: painel do site e celular com conversas" width="800">
+  <img src="assets/web_engenharia_social.png" alt="Engenharia social, lado Vítima: painel do site e celular com a lista de contatos" width="800">
 </p>
-<p align="center"><em>Engenharia social (Vítima): o painel do site e o celular com as conversas.</em></p>
+<p align="center"><em>Engenharia social (Vítima) em Ultra Hard: dez contatos no celular, e um deles é o impostor.</em></p>
+
+<p align="center">
+  <img src="assets/docs/pt-BR/se_invasor.png" alt="Engenharia social, lado Invasor: alvo sorteado e lista de quem é mais difícil de enganar" width="800">
+</p>
+<p align="center"><em>Engenharia social (Invasor) em Hard: o alvo sorteado e, abaixo, quem é mais difícil de enganar.</em></p>
+
+<p align="center">
+  <img src="assets/docs/pt-BR/config_social.png" alt="Tela Configurar engenharia social: contatos, inteligência e diálogo dos bots" width="800">
+</p>
+<p align="center"><em>Configurar engenharia social: contatos, inteligência e diálogo dos bots.</em></p>
 
 <p align="center">
   <img src="assets/web_dos.png" alt="DoS, lado Vítima: ondas, orçamento e defesas" width="800">
@@ -239,7 +261,7 @@ gcc -std=c11 -O2 -pthread -ICrackLab/third_party/argon2/include -ICrackLab/third
 | `--web PASTA` | Indica onde está a pasta `web/`, se o programa não a encontrar sozinho |
 | `--host ENDEREÇO` | Endereço de escuta (padrão: `127.0.0.1`, só este computador) |
 
-O placar, as últimas partidas, o nome do jogador, o idioma e a dificuldade ficam guardados no navegador. Rodando no próprio computador, o servidor também grava um histórico em `cracklab_historico.txt`, na pasta onde o programa foi executado. Ao chegar a 1 MiB, esse arquivo vira `cracklab_historico.1.txt` e outro começa.
+O placar, as últimas partidas, o nome do jogador, o idioma, a dificuldade e os ajustes da engenharia social ficam guardados no navegador. Rodando no próprio computador, o servidor também grava um histórico em `cracklab_historico.txt`, na pasta onde o programa foi executado. Ao chegar a 1 MiB, esse arquivo vira `cracklab_historico.1.txt` e outro começa.
 
 ### Testando
 
@@ -249,7 +271,7 @@ Com o servidor compilado em `build/`:
 python3 -m unittest discover -s CrackLab/tests
 ```
 
-São 54 testes das regras, da API, do servidor HTTP e dos textos, sem nada para instalar além do Python 3. O que cada arquivo confere está no [relatório do código](Documentation/Portuguese-BR/Codigo.md#91-testes-automáticos).
+São 71 testes das regras, da API, do servidor HTTP e dos textos, sem nada para instalar além do Python 3. O que cada arquivo confere está no [relatório do código](Documentation/Portuguese-BR/Codigo.md#91-testes-automáticos).
 
 ### Publicando na internet (Vercel + Render)
 
@@ -313,7 +335,7 @@ CrackLab/
     ├── ForcaBruta.c / .h   Análise de senha e estimativa do ataque
     ├── SqlSim.c / .h       Simulação de SQL injection (técnicas x defesas)
     ├── DosSim.c / .h       Modelo de carga e capacidade do DoS
-    ├── EngSocial.c / .h    Conversas, impostor, disfarces e suspeita
+    ├── EngSocial.c / .h    Conversas, contatos, impostor, alvos, disfarces e suspeita
     ├── AdminSim.c / .h     Modo Administrador: orçamento, compras e os ataques bot x bot
     ├── tests/              Testes em Python e em C
     ├── third_party/argon2/ Implementação de referência do Argon2 (CC0 / Apache 2.0)
@@ -321,7 +343,7 @@ CrackLab/
         ├── index.html
         ├── vercel.json     Rewrite /api/* para o Render e cabeçalhos de segurança
         ├── css/app.css
-        ├── js/             app.js, api.js, ui.js, i18n.js, placar.js e modos/
+        ├── js/             app.js, api.js, ui.js, i18n.js, placar.js, social-config.js e modos/
         ├── i18n/           Um arquivo JSON por idioma
         ├── fonts/          Chakra Petch (licença OFL)
         └── img/
@@ -331,7 +353,7 @@ CrackLab/
 
 | Rota | Função |
 |---|---|
-| `GET /api/estado` | Dificuldades e parâmetros do Argon2id |
+| `GET /api/estado` | Dificuldades, alvos da engenharia social e parâmetros do Argon2id |
 | `POST /api/fb/...` | Força bruta (vítima e invasor) |
 | `POST /api/sqli/...` | SQL injection (vítima e invasor) |
 | `POST /api/dos/...` | DoS (vítima e invasor) |
@@ -429,12 +451,12 @@ A história completa, com imagens e fontes, está no [relatório de Inspiraçõe
 1. **Ligar C e navegador:** um servidor HTTP próprio em C, com uma thread por conexão e uma API JSON, sem dependências externas.
 2. **Argon2id:** integração da implementação de referência e um modelo de ataque baseado na velocidade medida do hash.
 3. **Quatro modos, dois lados:** cada modo tem regras e um bot próprios, com os segredos guardados no servidor.
-4. **Engenharia social:** conversas com ramificações, impostor sorteado e um nível de suspeita que muda conforme o nível do bot.
+4. **Engenharia social:** conversas com ramificações, dez contatos e dez alvos, impostor sorteado e um nível de suspeita que muda conforme o bot e o alvo.
 5. **16 idiomas e RTL:** textos em JSON com variantes regionais, e um layout que se espelha em árabe.
 
 ## 🚀 Próximas atualizações
 
-- [ ] Mais conversas e disfarces na engenharia social.
+- [ ] Mais disfarces na engenharia social.
 - [ ] Modo de dois jogadores (Vítima contra Invasor).
 - [ ] Suporte nativo ao Windows (hoje, via WSL).
 - [ ] Novos modos, como phishing por e-mail e reutilização de senhas.
@@ -556,7 +578,7 @@ The terminal interface (`Menu.c`, `Perfil.c`, `Bruteforce.c`, `Idioma.c`, `Cores
 | 🔓 **Brute force** | Create a password before time runs out. It is stored with Argon2id and the game estimates how long an attacker would need to find it. | The bot creates a password. Build the attack plan (character classes and lengths): too narrow may miss the password; too wide takes longer than the attack window. |
 | 💉 **SQL injection** | Before each round, buy defences for the database (parameterised queries, least privilege, WAF...). Your data must survive every round. | The bot protected its site with hidden defences. Each attempt tests one technique; reconnaissance reveals a defence but uses up an attempt. |
 | 🌊 **DoS** | There are 5 traffic waves. Choose defences within the budget (CDN, cache, rate limiting...) and keep average availability at 75% or more. | Spread points across three vectors in each wave. The bot reacts to what you did in the previous wave. |
-| 💬 **Social engineering** | You have your site's dashboard and a phone in the corner of the screen. Mum, your brother, a friend and the hosting support send messages; one of them is an impostor after your site's details. Reply by choosing options, call the number you already had saved to check, and report the impostor. | The roles swap: choose a disguise (cousin, support agent, coworker) and try to get Marina's verification code without raising suspicion. At the end, the game shows the warning signs you left. |
+| 💬 **Social engineering** | You have your site's dashboard and a phone in the corner of the screen. From 3 to 10 contacts send messages (family, a friend, support, your business partner, a customer, your accountant, the bank, a delivery company); one of them is an impostor after your site's details. Reply by choosing options, call the number you already had saved to check, and report the impostor. | The roles swap: choose a disguise (cousin, support agent, coworker) and try to get the target's verification code without raising suspicion. On Easy and Ok you choose the target; on Hard and Ultra Hard it is drawn at random. At the end, the game shows the warning signs you left. |
 
 After each match you can play again, switch sides or pick another attack. The scoreboard at the top works as a tug of war between Victim and Invader, and the **Scoreboard** screen shows wins, losses, streaks and recent matches.
 
@@ -575,17 +597,29 @@ On the scoreboard, Administrator matches get a purple tag. A right bet counts as
 
 ## ⚙️ Difficulty levels
 
-| Difficulty | Time per decision | In social engineering |
-|---|---:|---|
-| 🟢 Easy | 60 seconds | Beginner bot |
-| 🟡 Ok | 30 seconds | Intermediate bot |
-| 🔴 Hard | 10 seconds | Clever bot |
-| 🟣 Ultra Hard | 3 seconds | Expert bot |
+| Difficulty | Time per decision | Social engineering: bots | Contacts | Invader's target |
+|---|---:|---|---:|---|
+| 🟢 Easy | 60 seconds | Beginner | 5 | You choose |
+| 🟡 Ok | 30 seconds | Intermediate | 6 | You choose |
+| 🔴 Hard | 10 seconds | Clever | 8 | Drawn at random |
+| 🟣 Ultra Hard | 3 seconds | Expert | 10 | Drawn at random |
 
 - In brute force, SQL injection and DoS, the difficulty sets the time for each decision.
 - On Hard and Ultra Hard, the password strength meter disappears and there are fewer hints.
-- **Social engineering has no timer.** The difficulty only sets the bot's level: the higher it is, the more convincing the impostor (Victim side) and the more suspicious Marina becomes (Invader side).
+- **Social engineering has no timer.** There, the difficulty changes the number of contacts, your chances and the bots' level: the higher it is, the more convincing the impostor (Victim side) and the more suspicious the target (Invader side).
 - **The Administrator side ignores the difficulty.** Both bots play at an intermediate level, with a bit of luck in every match.
+
+### 💬 Setting up social engineering
+
+In Settings, the **Set up social engineering** button adjusts this mode without changing the difficulty:
+
+| Setting | Options |
+|---|---|
+| **Contacts** | From 3 to 10, or automatic (follows the difficulty). As the Victim, these are who messages you; as the Invader, the possible targets. |
+| **Bot intelligence** | Beginner, Intermediate, Clever, Expert or automatic (follows the difficulty). |
+| **Bot dialogue** | Short (straight to the point), Normal or Long (small talk before asking for anything). |
+
+On **Hard** and **Ultra Hard**, the Invader does not choose who to attack: the target comes out of a draw, and right below it the game shows who is hardest to fool.
 
 ## 🌍 Languages
 
@@ -612,7 +646,7 @@ The texts live in `CrackLab/web/i18n/*.json`. Regional variants (pt-PT, en-GB, e
 
 ## 📸 Screenshots
 
-The screenshots in the Portuguese section above show the home screen, brute force (Victim), SQL injection (Victim), social engineering (Victim), DoS (Victim) and the Administrator side. The interface follows the language chosen in Settings.
+The screenshots in the Portuguese section above show the home screen, brute force (Victim), SQL injection (Victim), social engineering (Victim, Invader and its settings), DoS (Victim) and the Administrator side. The interface follows the language chosen in Settings.
 
 ## 💻 Installation and running
 
@@ -667,7 +701,7 @@ gcc -std=c11 -O2 -pthread -ICrackLab/third_party/argon2/include -ICrackLab/third
 | `--web FOLDER` | Points to the `web/` folder if the program cannot find it by itself |
 | `--host ADDRESS` | Listening address (default: `127.0.0.1`, this computer only) |
 
-The scoreboard, recent matches, player name, language and difficulty are kept in the browser. When it runs on your own computer, the server also writes a history file, `cracklab_historico.txt`, in the folder the program runs from. When it reaches 1 MiB, it becomes `cracklab_historico.1.txt` and a new one starts.
+The scoreboard, recent matches, player name, language, difficulty and social engineering settings are kept in the browser. When it runs on your own computer, the server also writes a history file, `cracklab_historico.txt`, in the folder the program runs from. When it reaches 1 MiB, it becomes `cracklab_historico.1.txt` and a new one starts.
 
 ### Testing
 
@@ -677,7 +711,7 @@ With the server built in `build/`:
 python3 -m unittest discover -s CrackLab/tests
 ```
 
-There are 54 tests covering the rules, the API, the HTTP server and the texts, with nothing to install besides Python 3. The [code report](Documentation/English-UK/Code.md#91-automated-tests) says what each file checks.
+There are 71 tests covering the rules, the API, the HTTP server and the texts, with nothing to install besides Python 3. The [code report](Documentation/English-UK/Code.md#91-automated-tests) says what each file checks.
 
 ### Publishing online (Vercel + Render)
 
@@ -799,12 +833,12 @@ Screenshots of the terminal version are in the Portuguese section above.
 1. **Connecting C and the browser:** a hand-written HTTP server in C, with one thread per connection and a JSON API, without external dependencies.
 2. **Argon2id:** integration of the reference implementation and an attack model based on the measured hash speed.
 3. **Four modes, two sides:** each mode has its own rules and bot, with the secrets kept on the server.
-4. **Social engineering:** branching conversations, a randomly chosen impostor and a suspicion level that depends on the bot's level.
+4. **Social engineering:** branching conversations, ten contacts and ten targets, a randomly chosen impostor and a suspicion level that depends on the bot and the target.
 5. **16 languages and RTL:** texts in JSON with regional variants, and a layout that mirrors in Arabic.
 
 ## 🚀 Future updates
 
-- [ ] More conversations and disguises in social engineering.
+- [ ] More disguises in social engineering.
 - [ ] Two-player mode (Victim against Invader).
 - [ ] Native Windows support (today, through WSL).
 - [ ] New modes, such as email phishing and password reuse.

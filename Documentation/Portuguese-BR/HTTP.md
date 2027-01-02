@@ -262,7 +262,7 @@ Todas as respostas são JSON. Pedidos `POST` precisam de `Content-Type: applicat
 
 | Método | Rota | Corpo | Resposta |
 |---|---|---|---|
-| `GET` | `/api/estado` | — | Versão, dificuldades (id, nome, tempo, medidor de força) e parâmetros do Argon2id, incluindo as velocidades medidas |
+| `GET` | `/api/estado` | — | Versão, dificuldades (id, nome, tempo, medidor de força e, para a engenharia social, `contatos` e `sorteiaAlvo`), `social` (limites de contatos e os alvos com a resistência) e parâmetros do Argon2id, incluindo as velocidades medidas |
 
 ### 10.2 Força bruta
 
@@ -294,16 +294,18 @@ Todas as respostas são JSON. Pedidos `POST` precisam de `Content-Type: applicat
 
 ### 10.5 Engenharia social
 
-Cada fala vem como código (`se.c.7600bde7`), e o texto está nos arquivos de idioma com esse mesmo código ([relatório do código](Codigo.md#54-engenharia-social)). `slot` é a posição da opção na tela, de 0 a 2.
+Cada fala vem como código (`se.c.7600bde7`), e o texto está nos arquivos de idioma com esse mesmo código ([relatório do código](Codigo.md#54-engenharia-social)). `slot` é a posição da opção na tela, de 0 a 2; `contato`, a posição de quem mandou a mensagem na lista do celular, a partir de 0.
+
+`contatos` (3 a 10, ou 0 para o automático), `inteligencia` (0 a 3) e `dialogo` (0 a 2) são os [ajustes do jogador](Codigo.md#44-dificuldade). `alvo` é a posição em `social.alvos`, de `/api/estado`. Os quatro são opcionais.
 
 | Método | Rota | Corpo / parâmetros | O que faz |
 |---|---|---|---|
-| `POST` | `/api/se/vitima/iniciar` | `usuario`, `dificuldade` | Contatos, verificações e vidas |
+| `POST` | `/api/se/vitima/iniciar` | `usuario`, `dificuldade`, `contatos`, `inteligencia`, `dialogo` | Sorteia os contatos e o impostor; devolve os contatos, as verificações e as vidas |
 | `POST` | `/api/se/vitima/responder` | `sessao`, `contato`, `slot` | Responde a mensagem de um contato |
 | `POST` | `/api/se/vitima/verificar` | `sessao`, `contato` | Verifica o contato por outro canal |
 | `POST` | `/api/se/vitima/denunciar` | `sessao`, `contato` | Denuncia o contato como impostor |
 | `GET` | `/api/se/vitima/codigo?sessao=…` | — | Código 2FA atual do painel do jogador |
-| `POST` | `/api/se/invasor/iniciar` | `usuario`, `dificuldade`, `persona` | Começa a conversa com o disfarce escolhido |
+| `POST` | `/api/se/invasor/iniciar` | `usuario`, `dificuldade`, `persona`, `alvo`, `contatos`, `inteligencia`, `dialogo` | Começa a conversa com o disfarce escolhido. Em Hard e Ultra Hard, ignora o `alvo` do pedido e sorteia um; a resposta traz `alvo` e `sorteado` |
 | `POST` | `/api/se/invasor/responder` | `sessao`, `slot` | Envia a próxima mensagem |
 
 ### 10.6 Administrador (`adm`)
@@ -350,9 +352,13 @@ curl -s http://localhost:8080/api/estado
 ```
 
 ```json
-{"versao":"3.0","dificuldade":0,"dificuldades":[{"id":0,"nome":"Easy","tempo":60,"indicadorForca":true},
-{"id":1,"nome":"Ok","tempo":30,"indicadorForca":true},{"id":2,"nome":"Hard","tempo":10,"indicadorForca":false},
-{"id":3,"nome":"Ultra Hard","tempo":3,"indicadorForca":false}],"argon2":{"t":2,"m":1024,"p":1,"prodT":2,
+{"versao":"3.0","dificuldade":0,"dificuldades":[
+{"id":0,"nome":"Easy","tempo":60,"indicadorForca":true,"contatos":5,"sorteiaAlvo":false},
+{"id":1,"nome":"Ok","tempo":30,"indicadorForca":true,"contatos":6,"sorteiaAlvo":false},
+{"id":2,"nome":"Hard","tempo":10,"indicadorForca":false,"contatos":8,"sorteiaAlvo":true},
+{"id":3,"nome":"Ultra Hard","tempo":3,"indicadorForca":false,"contatos":10,"sorteiaAlvo":true}],
+"social":{"contatosMin":3,"contatosMax":10,"alvos":[{"nome":"marina","resistencia":50},
+{"nome":"caio","resistencia":10}, ...]},"argon2":{"t":2,"m":1024,"p":1,"prodT":2,
 "prodM":19456,"taxaLocal":1327.82,"taxaShaLocal":3.83304e+06,"multInvasor":3e+07,"janelaInvasor":259200,
 "janelaVitima":2.592e+06,"multVitima":[100000,1e+06,1e+07,1e+08]}}
 ```

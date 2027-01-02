@@ -10,6 +10,7 @@ import * as sqli from './modos/sqli.js';
 import * as dos from './modos/dos.js';
 import * as social from './modos/social.js';
 import * as admin from './modos/admin.js';
+import { blocoAjustes, telaAjustes, nivelBot, nomeNivel } from './social-config.js';
 
 const MODOS = [
   { id: 'fb', modulo: forca },
@@ -121,7 +122,7 @@ function telaModos(lado) {
   const lista = el('div', { class: 'lista-modos' });
   for (const m of MODOS) {
     const extra = m.semTempo
-      ? t('modo.semTempo', { dif: nomeDificuldade(dif) })
+      ? t('modo.semTempo', { dif: nomeNivel(nivelBot(app.estado)) })
       : t('modo.tempo', { s: tempoDificuldade(dif) });
     lista.append(el('button', { class: 'modo', type: 'button', onclick: () => jogar(m, lado) },
       icone(m.id),
@@ -200,9 +201,18 @@ function telaAdmin() {
   });
 }
 
+function marcarConfig() { document.querySelector('[data-acao="config"]').setAttribute('aria-current', 'page'); }
+
+function telaConfigSocial() {
+  sair();
+  marcarConfig();
+  telaAjustes(main, app.estado, telaConfig);
+  focarTitulo();
+}
+
 function telaConfig() {
   sair();
-  document.querySelector('[data-acao="config"]').setAttribute('aria-current', 'page');
+  marcarConfig();
 
   const dif = app.estado.dificuldade;
   const opcoesDif = el('div', { class: 'opcoes-dif', role: 'radiogroup', 'aria-label': t('config.dificuldade') });
@@ -241,10 +251,12 @@ function telaConfig() {
   main.append(
     el('div', { class: 'cab-tela' }, el('div', {}, el('h1', {}, t('config.titulo')))),
     el('div', { class: 'config' },
-      el('section', { class: 'bloco' },
-        el('h2', {}, t('config.dificuldade')),
-        el('p', { class: 'texto-2' }, t('config.dificuldade.ajuda')),
-        opcoesDif),
+      el('div', {},
+        el('section', { class: 'bloco' },
+          el('h2', {}, t('config.dificuldade')),
+          el('p', { class: 'texto-2' }, t('config.dificuldade.ajuda')),
+          opcoesDif),
+        blocoAjustes(app.estado, telaConfigSocial)),
       el('div', {},
         el('section', { class: 'bloco' },
           el('h2', {}, t('config.idioma')),
