@@ -109,7 +109,8 @@ async function vitima(ctx) {
   function desenharStatus() {
     limpar(statusJogo).append(
       el('span', {}, t('se.v.verificacoes'), ' ', el('b', {}, String(s.verificacoes))),
-      el('span', {}, t('se.v.vidas'), ' ', el('b', {}, String(s.vidas))),
+      // o erro que gasta a ultima vida encerra a partida: esse nao e permitido
+      el('span', {}, t('se.v.vidas'), ' ', el('b', {}, String(Math.max(0, s.vidas - 1)))),
       el('span', {}, t('se.v.nivel'), ' ', el('b', {}, nomeNivel(nivel))));
   }
 
