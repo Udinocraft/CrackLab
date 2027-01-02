@@ -32,7 +32,7 @@ Version 3.0 replaced the terminal interface of versions 1.x and 2.x with a **web
 | Back-end language | C11 (POSIX: sockets and pthreads) |
 | Front-end language | HTML5, CSS3 and JavaScript (ES modules, no framework and no build step) |
 | Own C code | 4,862 lines in 29 files (`.c` and `.h`) |
-| JavaScript | 2,939 lines in 12 modules |
+| JavaScript | 2,940 lines in 12 modules |
 | CSS | 527 lines |
 | Third-party library | Argon2 reference implementation (CC0 / Apache 2.0), in `third_party/argon2/` |
 | Languages | 16, with 1,369 text keys per full language |
@@ -463,7 +463,8 @@ Text conversations with reply options. **There is no timer.** The number of cont
 |---|---:|---:|---:|---:|
 | Contacts, on automatic | 5 | 6 | 8 | 10 |
 | Checks through another channel | 3 | 2 | 1 | 1 |
-| Lives (wrong reports allowed) | 2 | 2 | 1 | 1 |
+| Lives (each wrong report costs one; the last one ends the match) | 2 | 2 | 1 | 1 |
+| Mistakes allowed, as shown on screen | 1 | 1 | 0 | 0 |
 | Chance of finding the impostor by luck alone, without reading | 100 % | 67 % | 25 % | 20 % |
 
 | Intelligence | Impostor's messages |
@@ -593,7 +594,7 @@ The invader wins if at least one attack gets through. `GET /api/adm/catalogo` re
 | `js/modos/forca.js` | 377 | Brute force (Victim and Invader) |
 | `js/modos/sqli.js` | 231 | SQL injection |
 | `js/modos/dos.js` | 273 | DoS, including the SVG load chart |
-| `js/modos/social.js` | 455 | Social engineering: the phone with chats, and choosing or drawing the target |
+| `js/modos/social.js` | 456 | Social engineering: the phone with chats, and choosing or drawing the target |
 | `js/modos/admin.js` | 539 | Administrator side: the set-up screen and the match animation (editor, terminal, DoS chart and phones) |
 | `js/modos/admin-codigo.js` | 214 | Login-route code snippets in each of the 9 languages, shown in the victim's editor |
 
@@ -741,7 +742,7 @@ With the server built in `build/` (section 8):
 python3 -m unittest discover -s CrackLab/tests
 ```
 
-There are 71 tests. They start the server on a free port, in a temporary folder, and need no package besides Python 3. The C programs are compiled on the spot, with AddressSanitizer and UBSan when the compiler has both. Whatever the machine lacks (a C compiler, Node 22, Linux) is skipped, with the reason.
+There are 72 tests. They start the server on a free port, in a temporary folder, and need no package besides Python 3. The C programs are compiled on the spot, with AddressSanitizer and UBSan when the compiler has both. Whatever the machine lacks (a C compiler, Node 22, Linux) is skipped, with the reason.
 
 | File | What it checks |
 |---|---|
@@ -753,7 +754,7 @@ There are 71 tests. They start the server on a free port, in a temporary folder,
 | `test_texto.py` | Escaped emojis, long names in several alphabets, invalid bytes |
 | `test_placar.py` | History file rotation without losing matches |
 | `test_porta.py` | Accepted and refused ports, `--porta` and `PORT` |
-| `test_interface.py` | Texts used by the screens, agreement with the target, settings stored in the browser, password tags, compatibility with an earlier server |
+| `test_interface.py` | Texts used by the screens, agreement with the target, settings stored in the browser, mistakes allowed on screen and in the game, password tags, compatibility with an earlier server |
 
 The results of the latest audit, with load, memory and thread checkers and random inputs, are in the [audit report](Audit.md#6-tests).
 

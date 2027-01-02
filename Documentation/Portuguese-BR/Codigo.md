@@ -32,7 +32,7 @@ A versão 3.0 trocou a interface de terminal das versões 1.x e 2.x por uma **in
 | Linguagem do back-end | C11 (POSIX: sockets e pthreads) |
 | Linguagem do front-end | HTML5, CSS3 e JavaScript (módulos ES, sem framework e sem etapa de build) |
 | Código C próprio | 4.862 linhas em 29 arquivos (`.c` e `.h`) |
-| JavaScript | 2.939 linhas em 12 módulos |
+| JavaScript | 2.940 linhas em 12 módulos |
 | CSS | 527 linhas |
 | Biblioteca de terceiros | Implementação de referência do Argon2 (CC0 / Apache 2.0), em `third_party/argon2/` |
 | Idiomas | 16, com 1.369 chaves de texto por idioma completo |
@@ -461,7 +461,8 @@ Conversas por mensagens com opções de resposta. **Não há cronômetro.** O n�
 |---|---:|---:|---:|---:|
 | Contatos, no automático | 5 | 6 | 8 | 10 |
 | Verificações por outro canal | 3 | 2 | 1 | 1 |
-| Vidas (denúncias erradas permitidas) | 2 | 2 | 1 | 1 |
+| Vidas (cada denúncia errada gasta uma; a última encerra a partida) | 2 | 2 | 1 | 1 |
+| Erros permitidos, como a tela mostra | 1 | 1 | 0 | 0 |
 | Chance de achar o impostor só na sorte, sem ler | 100 % | 67 % | 25 % | 20 % |
 
 | Inteligência | Mensagens do impostor |
@@ -591,7 +592,7 @@ O invasor vence se pelo menos um ataque passar. A rota `GET /api/adm/catalogo` e
 | `js/modos/forca.js` | 377 | Força bruta (Vítima e Invasor) |
 | `js/modos/sqli.js` | 231 | SQL injection |
 | `js/modos/dos.js` | 273 | DoS, incluindo o gráfico de carga em SVG |
-| `js/modos/social.js` | 455 | Engenharia social: o celular com conversas, a escolha e o sorteio do alvo |
+| `js/modos/social.js` | 456 | Engenharia social: o celular com conversas, a escolha e o sorteio do alvo |
 | `js/modos/admin.js` | 539 | Lado Administrador: tela de configuração e a animação da partida (editor, terminal, gráfico do DoS e celulares) |
 | `js/modos/admin-codigo.js` | 214 | Trechos de código da rota de login em cada uma das 9 linguagens, mostrados no editor da vítima |
 
@@ -739,7 +740,7 @@ Com o servidor compilado em `build/` (seção 8):
 python3 -m unittest discover -s CrackLab/tests
 ```
 
-São 71 testes. Eles sobem o servidor numa porta livre, numa pasta temporária, e não precisam de nenhum pacote além do Python 3. Os programas em C são compilados na hora, com AddressSanitizer e UBSan quando o compilador tem os dois. O que a máquina não tiver (compilador C, Node 22, Linux) é pulado, com o motivo.
+São 72 testes. Eles sobem o servidor numa porta livre, numa pasta temporária, e não precisam de nenhum pacote além do Python 3. Os programas em C são compilados na hora, com AddressSanitizer e UBSan quando o compilador tem os dois. O que a máquina não tiver (compilador C, Node 22, Linux) é pulado, com o motivo.
 
 | Arquivo | O que confere |
 |---|---|
@@ -751,7 +752,7 @@ São 71 testes. Eles sobem o servidor numa porta livre, numa pasta temporária, 
 | `test_texto.py` | Emojis escapados, nomes longos em vários alfabetos, bytes inválidos |
 | `test_placar.py` | Troca de arquivo do histórico sem perder partidas |
 | `test_porta.py` | Portas aceitas e recusadas, `--porta` e `PORT` |
-| `test_interface.py` | Textos usados pela tela, concordância com o alvo, ajustes salvos no navegador, etiquetas de senha, compatibilidade com um servidor anterior |
+| `test_interface.py` | Textos usados pela tela, concordância com o alvo, ajustes salvos no navegador, erros permitidos na tela e no jogo, etiquetas de senha, compatibilidade com um servidor anterior |
 
 Os resultados da última auditoria, com carga, analisadores de memória e de threads e entradas aleatórias, estão no [relatório da auditoria](Auditoria.md#6-testes).
 

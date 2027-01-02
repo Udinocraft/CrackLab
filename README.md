@@ -271,7 +271,7 @@ Com o servidor compilado em `build/`:
 python3 -m unittest discover -s CrackLab/tests
 ```
 
-São 71 testes das regras, da API, do servidor HTTP e dos textos, sem nada para instalar além do Python 3. O que cada arquivo confere está no [relatório do código](Documentation/Portuguese-BR/Codigo.md#91-testes-automáticos).
+São 72 testes das regras, da API, do servidor HTTP e dos textos, sem nada para instalar além do Python 3. O que cada arquivo confere está no [relatório do código](Documentation/Portuguese-BR/Codigo.md#91-testes-automáticos).
 
 ### Publicando na internet (Vercel + Render)
 
@@ -711,7 +711,7 @@ With the server built in `build/`:
 python3 -m unittest discover -s CrackLab/tests
 ```
 
-There are 71 tests covering the rules, the API, the HTTP server and the texts, with nothing to install besides Python 3. The [code report](Documentation/English-UK/Code.md#91-automated-tests) says what each file checks.
+There are 72 tests covering the rules, the API, the HTTP server and the texts, with nothing to install besides Python 3. The [code report](Documentation/English-UK/Code.md#91-automated-tests) says what each file checks.
 
 ### Publishing online (Vercel + Render)
 

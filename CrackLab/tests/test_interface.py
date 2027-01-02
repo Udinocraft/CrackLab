@@ -38,6 +38,48 @@ console.log(JSON.stringify(pedido.map(({ estado, salvo }) => {
 })));
 """
 
+# Joga como Vitima na tela de verdade (modos/social.js), denunciando so contatos verdadeiros.
+# Devolve os "Erros permitidos" que a tela mostra no comeco e depois de cada denuncia, ate a
+# partida acabar. Da pagina, so o DOM e de mentira: guarda a arvore e os cliques.
+DENUNCIAS_ERRADAS = """
+const [web, servidor, pedido] = [process.argv[1], process.argv[2], JSON.parse(process.argv[3])];
+class No {
+  constructor(texto) { Object.assign(this, { filhos: [], cliques: {}, style: {}, className: '', classList: { add() {} }, texto }); }
+  get firstChild() { return this.filhos[0]; }
+  removeChild(f) { this.filhos.splice(this.filhos.indexOf(f), 1); }
+  append(...f) { this.filhos.push(...f); }
+  prepend(...f) { this.filhos.unshift(...f); }
+  setAttribute() {}
+  addEventListener(tipo, f) { this.cliques[tipo] = f; }
+  get textContent() { return this.texto ?? this.filhos.map((f) => f.textContent).join(''); }
+  set textContent(v) { this.texto = v; }
+  achar(classe) { return this.filhos.flatMap((f) => [...(f.className.split(' ').includes(classe) ? [f] : []), ...f.achar(classe)]); }
+}
+const naRede = globalThis.fetch;
+Object.assign(globalThis, {
+  Node: No,
+  document: { createElement: () => new No(), createTextNode: (x) => new No(x) },
+  window: { matchMedia: () => ({ matches: true }), scrollTo() {} },
+  localStorage: { getItem: () => '{"contatos":10}' },
+  fetch: (caminho, opcoes) => naRede(servidor + caminho, opcoes),
+});
+const main = new No();
+let acabou = false;
+const { iniciar } = await import(`file://${web}/js/modos/social.js`);
+await iniciar({ main, lado: 'vitima', usuario: '', estado: pedido.estado, voltar() {}, definirLimpeza() {},
+  registrarPartida() { acabou = true; }, botoesFim: () => new No() });
+const mostra = () => Number(main.achar('status-linha')[0].filhos.map((f) => f.textContent).find((x) => x.startsWith('se.v.vidas')).split(' ')[1]);
+const contatos = main.achar('cel-lista')[0].filhos.map((li) => li.filhos[0]);   // sem idioma carregado, a previa e o codigo da fala
+const verdadeiros = contatos.filter((b) => !pedido.impostor.includes(b.achar('cel-previa')[0].textContent));
+const saida = [mostra()];
+while (!acabou) {
+  verdadeiros.pop().cliques.click();
+  await main.achar('denun')[0].cliques.click();
+  saida.push(mostra());
+}
+console.log(JSON.stringify(saida));
+"""
+
 
 def tem_node():
     node = shutil.which("node")
@@ -154,6 +196,19 @@ class TestTextos(unittest.TestCase):
                 nivel = 2 if vale["inteligencia"] < 0 else vale["inteligencia"]
                 self.assertEqual(novo, [vale, nivel, vale["contatos"] or estado["dificuldades"][2]["contatos"]])
                 self.assertEqual(velho, [{}, 2, 0])
+
+    @unittest.skipUnless(tem_node(), "sem Node 22+")
+    def test_erros_permitidos_na_tela_sao_os_que_o_jogo_aceita(self):
+        """A tela promete N erros: a partida aguenta N denuncias erradas e acaba na seguinte."""
+        impostor = [codigo(k) for k in chaves_internas() if k.startswith("se.v.imp.")]
+        with Servidor() as srv:
+            estado = srv.get("/api/estado")
+            for dif in range(4):
+                with self.subTest(dificuldade=dif):
+                    pedido = {"estado": {**estado, "dificuldade": dif}, "impostor": impostor}
+                    mostrados = rodar_js(DENUNCIAS_ERRADAS, f"http://127.0.0.1:{srv.porta}", json.dumps(pedido))
+                    aceitos = len(mostrados) - 2   # tirando o comeco e a denuncia que encerrou a partida
+                    self.assertEqual(mostrados, [*range(aceitos, -1, -1), 0])
 
 
 if __name__ == "__main__":
