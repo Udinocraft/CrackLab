@@ -262,7 +262,7 @@ All responses are JSON. `POST` requests need `Content-Type: application/json`. W
 
 | Method | Route | Body | Response |
 |---|---|---|---|
-| `GET` | `/api/estado` | — | Version, difficulty levels (id, name, time, strength meter) and Argon2id parameters, including the measured speeds |
+| `GET` | `/api/estado` | — | Version, difficulty levels (id, name, time, strength meter and, for social engineering, `contatos` and `sorteiaAlvo`), `social` (contact limits and the targets with their resistance) and Argon2id parameters, including the measured speeds |
 
 ### 10.2 Brute force (`fb`)
 
@@ -294,16 +294,18 @@ All responses are JSON. `POST` requests need `Content-Type: application/json`. W
 
 ### 10.5 Social engineering (`se`)
 
-Each line comes as a code (`se.c.7600bde7`), and its text is in the language files under that same code ([code report](Code.md#54-social-engineering)). `slot` is the option's position on the screen, from 0 to 2.
+Each line comes as a code (`se.c.7600bde7`), and its text is in the language files under that same code ([code report](Code.md#54-social-engineering)). `slot` is the option's position on the screen, from 0 to 2; `contato` is the sender's position in the phone's list, starting from 0.
+
+`contatos` (3 to 10, or 0 for automatic), `inteligencia` (0 to 3) and `dialogo` (0 to 2) are the [player's settings](Code.md#44-difficulty). `alvo` (target) is the position in `social.alvos`, from `/api/estado`. All four are optional.
 
 | Method | Route | Body / parameters | What it does |
 |---|---|---|---|
-| `POST` | `/api/se/vitima/iniciar` | `usuario`, `dificuldade` | Contacts, checks and lives |
+| `POST` | `/api/se/vitima/iniciar` | `usuario`, `dificuldade`, `contatos`, `inteligencia`, `dialogo` | Draws the contacts and the impostor; returns the contacts, checks and lives |
 | `POST` | `/api/se/vitima/responder` | `sessao`, `contato`, `slot` | Replies to a contact's message |
 | `POST` | `/api/se/vitima/verificar` | `sessao`, `contato` | Checks the contact through another channel |
 | `POST` | `/api/se/vitima/denunciar` | `sessao`, `contato` | Reports the contact as the impostor |
 | `GET` | `/api/se/vitima/codigo?sessao=…` | — | Current 2FA code of the player's admin panel |
-| `POST` | `/api/se/invasor/iniciar` | `usuario`, `dificuldade`, `persona` | Starts the chat with the chosen disguise |
+| `POST` | `/api/se/invasor/iniciar` | `usuario`, `dificuldade`, `persona`, `alvo`, `contatos`, `inteligencia`, `dialogo` | Starts the chat with the chosen disguise. On Hard and Ultra Hard it ignores the request's `alvo` and draws one; the response carries `alvo` and `sorteado` |
 | `POST` | `/api/se/invasor/responder` | `sessao`, `slot` | Sends the next message |
 
 ### 10.6 Administrator (`adm`)
@@ -350,9 +352,13 @@ curl -s http://localhost:8080/api/estado
 ```
 
 ```json
-{"versao":"3.0","dificuldade":0,"dificuldades":[{"id":0,"nome":"Easy","tempo":60,"indicadorForca":true},
-{"id":1,"nome":"Ok","tempo":30,"indicadorForca":true},{"id":2,"nome":"Hard","tempo":10,"indicadorForca":false},
-{"id":3,"nome":"Ultra Hard","tempo":3,"indicadorForca":false}],"argon2":{"t":2,"m":1024,"p":1,"prodT":2,
+{"versao":"3.0","dificuldade":0,"dificuldades":[
+{"id":0,"nome":"Easy","tempo":60,"indicadorForca":true,"contatos":5,"sorteiaAlvo":false},
+{"id":1,"nome":"Ok","tempo":30,"indicadorForca":true,"contatos":6,"sorteiaAlvo":false},
+{"id":2,"nome":"Hard","tempo":10,"indicadorForca":false,"contatos":8,"sorteiaAlvo":true},
+{"id":3,"nome":"Ultra Hard","tempo":3,"indicadorForca":false,"contatos":10,"sorteiaAlvo":true}],
+"social":{"contatosMin":3,"contatosMax":10,"alvos":[{"nome":"marina","resistencia":50},
+{"nome":"caio","resistencia":10}, ...]},"argon2":{"t":2,"m":1024,"p":1,"prodT":2,
 "prodM":19456,"taxaLocal":1327.82,"taxaShaLocal":3.83304e+06,"multInvasor":3e+07,"janelaInvasor":259200,
 "janelaVitima":2.592e+06,"multVitima":[100000,1e+06,1e+07,1e+08]}}
 ```

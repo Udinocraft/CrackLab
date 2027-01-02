@@ -34,7 +34,7 @@ typedef struct {
     long long quando;            /* timestamp (time_t) */
     int modo;                    /* Modo */
     int ataque;                  /* TipoAtaque */
-    int dificuldade;             /* Dificuldade (ou nivel do bot na eng. social) */
+    int dificuldade;             /* Dificuldade */
     int usuarioVenceu;           /* 1 = o jogador venceu */
     int ataqueVenceu;            /* 1 = ponto do INVASOR, 0 = ponto da VITIMA */
     double pontos;               /* metrica do modo (ex.: log10 combinacoes, uptime...) */

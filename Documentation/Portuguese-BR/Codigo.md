@@ -31,11 +31,11 @@ A versão 3.0 trocou a interface de terminal das versões 1.x e 2.x por uma **in
 |---|---|
 | Linguagem do back-end | C11 (POSIX: sockets e pthreads) |
 | Linguagem do front-end | HTML5, CSS3 e JavaScript (módulos ES, sem framework e sem etapa de build) |
-| Código C próprio | 4.648 linhas em 29 arquivos (`.c` e `.h`) |
-| JavaScript | 2.683 linhas em 11 módulos |
-| CSS | 499 linhas |
+| Código C próprio | 4.862 linhas em 29 arquivos (`.c` e `.h`) |
+| JavaScript | 2.939 linhas em 12 módulos |
+| CSS | 527 linhas |
 | Biblioteca de terceiros | Implementação de referência do Argon2 (CC0 / Apache 2.0), em `third_party/argon2/` |
-| Idiomas | 16, com 817 chaves de texto por idioma completo |
+| Idiomas | 16, com 1.369 chaves de texto por idioma completo |
 | Dependências em tempo de execução | Nenhuma além da libc e das pthreads |
 
 <p align="center"><img src="../../assets/docs/pt-BR/inicio.png" alt="Tela inicial do CrackLab com a escolha entre Vítima, Invasor e Administrador" width="800"></p>
@@ -53,7 +53,7 @@ flowchart LR
         UI["index.html + css/app.css"]
         APP["js/app.js<br/>menus, placar, configurações"]
         MODOS["js/modos/*.js<br/>telas de cada ataque"]
-        LS[("localStorage<br/>placar, idioma,<br/>dificuldade, nome")]
+        LS[("localStorage<br/>placar, idioma, nome,<br/>dificuldade, ajustes")]
         UI --> APP --> MODOS
         APP <--> LS
     end
@@ -109,7 +109,7 @@ CrackLab/                       (raiz do repositório)
     ├── ForcaBruta.c / .h       Análise de senha e simulação do ataque
     ├── SqlSim.c / .h           SQL injection: técnicas × defesas
     ├── DosSim.c / .h           DoS: modelo de carga × capacidade
-    ├── EngSocial.c / .h        Engenharia social: conversas, impostor e suspeita
+    ├── EngSocial.c / .h        Engenharia social: conversas, contatos, impostor, alvos e suspeita
     ├── AdminSim.c / .h         Lado Administrador: orçamento, compras e ataques bot × bot
     ├── tests/                  Testes em Python (unittest) e em C, sem dependências
     ├── third_party/argon2/     Argon2 (referência) + BLAKE2b
@@ -118,7 +118,7 @@ CrackLab/                       (raiz do repositório)
         ├── vercel.json         Rewrite /api/* para o Render e cabeçalhos
         ├── robots.txt / sitemap.xml
         ├── css/app.css
-        ├── js/                 app.js, api.js, ui.js, i18n.js, placar.js
+        ├── js/                 app.js, api.js, ui.js, i18n.js, placar.js, social-config.js
         │   └── modos/          forca.js, sqli.js, dos.js, social.js, admin.js, admin-codigo.js
         ├── i18n/               Um arquivo JSON por idioma (16)
         ├── fonts/              Chakra Petch (licença OFL)
@@ -135,7 +135,7 @@ CrackLab/                       (raiz do repositório)
 |---|---:|---|---|
 | `Servidor.c` | 116 | Ponto de entrada. Lê `--porta`, `--web`, `--host` e a variável `PORT`, confere o gerador de números aleatórios, mede a velocidade do Argon2id e inicia o servidor. | `main`, `ler_porta`, `achar_pasta_web` |
 | `Http.c` | 424 | Servidor HTTP/1.1: aceita conexões, lê a requisição dentro de um prazo, serve arquivos de `web/` e repassa `/api/...` para a API. Detalhes no [relatório HTTP](HTTP.md). | `http_servir`, `atender`, `receber`, `enviar_tudo`, `servir_arquivo`, `caminho_seguro`, `host_permitido` |
-| `Api.c` | 1244 | Roteador da API, tabela de sessões, prazos e serialização das respostas. | `api_tratar`, `sessao_nova`, `sessao_achar`, `escrever_fim`, `rota_*` |
+| `Api.c` | 1295 | Roteador da API, tabela de sessões, prazos e serialização das respostas. | `api_tratar`, `sessao_nova`, `sessao_achar`, `escrever_fim`, `rota_*` |
 | `Json.c` | 254 | Escrita de JSON num buffer que cresce sozinho e leitura de campos do objeto raiz. Textos longos são cortados entre caracteres. | `json_abre_obj`, `json_str`, `json_ler_str`, `json_ler_arr_int` |
 | `Utf8.c` | 33 | Lê e escreve um caractere Unicode em UTF-8; o que não é válido vira `U+FFFD`. | `utf8_ler`, `utf8_escrever` |
 | `Config.c` | 33 | Tabela de dificuldades. | `config_tempo_de`, `config_validar`, `config_mostrar_indicador_forca` |
@@ -145,7 +145,7 @@ CrackLab/                       (raiz do repositório)
 | `ForcaBruta.c` | 493 | Análise de senha em qualquer alfabeto, lista de senhas comuns, medição de taxas e simulação do ataque. | `fb_analisar`, `fb_simular`, `fb_avaliar_plano`, `fb_gerar_senha_bot` |
 | `SqlSim.c` | 179 | Jogo de estratégia do SQL injection. | `sq_vitima_rodada`, `sq_invasor_agir`, `sq_bloqueia` |
 | `DosSim.c` | 216 | Simulação de ondas de carga. | `ds_vitima_onda`, `ds_invasor_onda`, `ds_rodar_onda`, `ds_distribuir_ataque`, `ds_vetor_mais_aberto` |
-| `EngSocial.c` | 193 | Regras das conversas, impostor, verificações e suspeita. | `se_vitima_responder`, `se_vitima_denunciar`, `se_invasor_responder` |
+| `EngSocial.c` | 299 | Regras das conversas: contatos, impostor, verificações, alvos, suspeita e tamanho do diálogo. | `se_vitima_iniciar`, `se_vitima_responder`, `se_vitima_denunciar`, `se_invasor_iniciar`, `se_invasor_responder` |
 | `AdminSim.c` | 306 | Lado Administrador: adequação de cada linguagem a cada site, orçamento, compra de defesas e os ataques do bot, reaproveitando as regras dos outros módulos. | `ad_jogar`, `ad_config_valida`, `ad_adequacao`, `ad_traco`, `ad_custo` |
 | `Placar.c` | 45 | Acrescenta uma linha por partida em `cracklab_historico.txt` e troca de arquivo a cada 1 MiB (só no modo local). | `placar_registrar` |
 
@@ -208,17 +208,34 @@ O prazo usa `CLOCK_MONOTONIC`, que não muda se o relógio do sistema for ajusta
 
 A dificuldade é escolhida **no navegador** e enviada no campo `dificuldade` do pedido que inicia cada partida (`dif_do_pedido` em `Api.c`). Assim, cada jogador tem a sua, mesmo com o servidor compartilhado.
 
-| Id | Nome | Tempo por decisão | Medidor de força da senha | Na engenharia social |
-|---:|---|---:|:---:|---|
-| 0 | Easy | 60 s | ✅ | Bot iniciante |
-| 1 | Ok | 30 s | ✅ | Bot intermediário |
-| 2 | Hard | 10 s | ❌ | Bot esperto |
-| 3 | Ultra Hard | 3 s | ❌ | Bot experiente |
+| Id | Nome | Tempo por decisão | Medidor de força da senha | Bots da engenharia social | Contatos | Alvo do Invasor |
+|---:|---|---:|:---:|---|---:|---|
+| 0 | Easy | 60 s | ✅ | Iniciantes | 5 | Escolhido |
+| 1 | Ok | 30 s | ✅ | Intermediários | 6 | Escolhido |
+| 2 | Hard | 10 s | ❌ | Espertos | 8 | Sorteado |
+| 3 | Ultra Hard | 3 s | ❌ | Experientes | 10 | Sorteado |
 
-A engenharia social **não tem cronômetro**: a dificuldade só define o nível do bot.
+A engenharia social **não tem cronômetro**. Nela, a dificuldade define quantos contatos participam, as verificações e as vidas da Vítima, a inteligência dos bots e se o Invasor escolhe o alvo ou recebe um sorteado.
 
-<p align="center"><img src="../../assets/docs/pt-BR/configuracoes.png" alt="Tela de configurações com dificuldade, idioma e nome do jogador" width="800"></p>
-<p align="center"><em>Figura 2 — Configurações: dificuldade, idioma e nome do jogador ficam salvos no navegador.</em></p>
+**Ajustes da engenharia social.** O botão *Configurar engenharia social*, nas Configurações, muda os contatos e os bots sem mexer na dificuldade. Os ajustes vão no pedido que inicia cada partida, e quem os aplica é o servidor (`ajustes_social` em `Api.c`):
+
+| Campo | Valores | Automático |
+|---|---|---|
+| `contatos` | 3 a 10 (acima ou abaixo disso, vale o limite) | 0: o número da dificuldade |
+| `inteligencia` | 0 (iniciante) a 3 (experiente) | Outro valor: a da dificuldade |
+| `dialogo` | 0 (pouco), 1 (normal) ou 2 (bastante) | Outro valor: normal |
+
+Um pedido sem `contatos` vem de uma página aberta antes de o campo existir. Ela joga com os textos que tem: quatro contatos (mãe, irmão, amiga e suporte) e a Marina de alvo.
+
+<table>
+<tr>
+<td><img src="../../assets/docs/pt-BR/configuracoes.png" alt="Tela de configurações com dificuldade, engenharia social, idioma e nome do jogador"></td>
+<td><img src="../../assets/docs/pt-BR/config_social.png" alt="Tela Configurar engenharia social com contatos, inteligência e diálogo dos bots"></td>
+</tr>
+<tr>
+<td colspan="2" align="center"><em>Figura 2 — Configurações, salvas no navegador, e a tela do botão Configurar engenharia social.</em></td>
+</tr>
+</table>
 
 ### 4.5 Hash de senhas: Argon2id
 
@@ -436,15 +453,31 @@ No lado Invasor, o bot defensor **reage** ao que o jogador fez na onda anterior 
 
 ### 5.4 Engenharia social
 
-Conversas por mensagens com opções de resposta. **Não há cronômetro.**
+Conversas por mensagens com opções de resposta. **Não há cronômetro.** O número de contatos, a inteligência e o diálogo dos bots podem ser ajustados ([seção 4.4](#44-dificuldade)).
 
-**Vítima:** o jogador tem um site (painel com senha, código 2FA e e-mail de administrador) e um celular com conversas da mãe, do irmão, de uma amiga e do suporte. Um deles é um **impostor**. O jogador responde, pode verificar um contato por outro canal (número limitado de vezes) e precisa denunciar o impostor certo sem entregar informação crítica.
+**Vítima:** o jogador tem um site (painel com senha, código 2FA e e-mail de administrador) e um celular com mensagens de 3 a 10 contatos, sorteados entre dez: mãe, irmão, amiga, suporte, pai, sócia, cliente, contador, banco e transportadora. Um deles é um **impostor**. O jogador responde, pode verificar um contato por outro canal (número limitado de vezes) e precisa denunciar o impostor certo sem entregar informação crítica.
 
 | Regra | Easy | Ok | Hard | Ultra Hard |
 |---|---:|---:|---:|---:|
+| Contatos, no automático | 5 | 6 | 8 | 10 |
 | Verificações por outro canal | 3 | 2 | 1 | 1 |
 | Vidas (denúncias erradas permitidas) | 2 | 2 | 1 | 1 |
-| Mensagem do impostor | Óbvia | Óbvia | Sutil | Sutil + pistas falsas de contatos verdadeiros |
+| Chance de achar o impostor só na sorte, sem ler | 100 % | 67 % | 25 % | 20 % |
+
+| Inteligência | Mensagens do impostor |
+|---|---|
+| Iniciante | Óbvias |
+| Intermediário | Começa convincente e se entrega quando pede algo |
+| Esperto | Convincente até o fim |
+| Experiente | Convincente até o fim, e os contatos verdadeiros começam com uma mensagem estranha (pista falsa) |
+
+| Diálogo | Mensagens do impostor | De cada contato verdadeiro | Do Invasor ao alvo |
+|---|---:|---:|---:|
+| Pouco | 2 | 1 | 3 |
+| Normal | 3 | 2 | 4 |
+| Bastante | 5 | 4 | 6 |
+
+As mensagens a mais do "bastante" são conversa fiada. No celular da Vítima, elas têm os mesmos textos para o impostor e para o contato verdadeiro: não dizem quem é quem. Só pesam depois que o jogador já passou o e-mail do painel: aí, contar um hábito ao impostor encerra a partida por excesso de informação.
 
 | Fim | Resultado |
 |---|---|
@@ -456,7 +489,7 @@ Conversas por mensagens com opções de resposta. **Não há cronômetro.**
 <p align="center"><img src="../../assets/docs/pt-BR/se_vitima.png" alt="Engenharia social, lado Vítima: o painel do site e, no celular, a suposta mãe foge da pergunta e pede o e-mail do site" width="800"></p>
 <p align="center"><em>Figura 8 — Engenharia social, lado Vítima: o painel do site e a conversa com o impostor que se passa pela mãe.</em></p>
 
-**Falas em código.** A chave interna de uma fala diz de quem ela é: `se.v.imp.irmao.1.o` é a segunda mensagem do impostor que se passa pelo irmão. Por isso a API manda, e os arquivos de idioma usam, só um código: `se.c.7600bde7`, o FNV-1a de 32 bits da chave. Cada opção de resposta é identificada pela posição na tela (`slot`, de 0 a 2), que o servidor sorteia. Quem é o impostor só sai no fim da partida ou quando o jogador gasta uma verificação nele.
+**Falas em código.** A chave interna de uma fala diz de quem ela é: `se.v.imp.irmao.1.o` é a segunda etapa da história do impostor que se passa pelo irmão. Por isso a API manda, e os arquivos de idioma usam, só um código: `se.c.7600bde7`, o FNV-1a de 32 bits da chave. Cada opção de resposta é identificada pela posição na tela (`slot`, de 0 a 2), que o servidor sorteia. Quem é o impostor só sai no fim da partida ou quando o jogador gasta uma verificação nele.
 
 Para traduzir ou revisar as falas, esta listagem mostra o código, a chave interna e o texto lado a lado:
 
@@ -464,18 +497,39 @@ Para traduzir ou revisar as falas, esta listagem mostra o código, a chave inter
 python3 CrackLab/tests/conversas.py pt-BR
 ```
 
-**Invasor:** os papéis se invertem. O jogador escolhe um disfarce (primo, suporte do site ou colega de trabalho) e, a cada mensagem, a opção que levanta menos suspeita. No fim, o jogo mostra os **sinais de alerta** que o jogador deixou.
+**Invasor:** os papéis se invertem. O jogador escolhe um disfarce (primo, suporte do site ou colega de trabalho) e tenta conseguir o código de verificação de um **alvo**, escolhendo a cada mensagem a opção que levanta menos suspeita. Em Easy e Ok, ele também escolhe o alvo. Em **Hard e Ultra Hard, o servidor sorteia o alvo**, com a mesma chance para todos e mesmo que o pedido traga um; a tela mostra, abaixo do sorteio, quem é mais difícil de enganar. No fim, o jogo mostra os **sinais de alerta** que o jogador deixou.
 
-| Regra | Easy | Ok | Hard | Ultra Hard |
+Com *n* contatos, os alvos possíveis são os *n* primeiros desta lista, que alterna fáceis e difíceis:
+
+| Ordem | Alvo | Resistência | Peso na desconfiança |
+|---:|---|---:|---:|
+| 1 | Marina | 50 | ×1,00 |
+| 2 | Caio | 10 | ×0,68 |
+| 3 | Cida | 90 | ×1,32 |
+| 4 | Beto | 30 | ×0,84 |
+| 5 | Lívia | 70 | ×1,16 |
+| 6 | Renata | 100 | ×1,40 |
+| 7 | Duda | 20 | ×0,76 |
+| 8 | Otávio | 80 | ×1,24 |
+| 9 | Sônia | 40 | ×0,92 |
+| 10 | Hugo | 60 | ×1,08 |
+
+Cada mensagem soma à desconfiança o valor da opção × o peso do alvo × o multiplicador da inteligência. A partir de 45 o alvo desconfia; em 100, bloqueia o jogador.
+
+| Inteligência do alvo | Iniciante | Intermediário | Esperto | Experiente |
 |---|---:|---:|---:|---:|
 | Multiplicador de suspeita | 0,6 | 1,0 | 1,4 | 1,8 |
-| Confiança mínima para conseguir o código | 4 | 5 | 6 | 6 |
-| Chance de o bot verificar por outro canal | 0 % | 15 % | 30 % | 60 % |
+| Chance de quem desconfia verificar por outro canal, no fim | 0 % | 15 % | 30 % | 60 % |
+| Confiança mínima para conseguir o código, com pouco diálogo | 3 | 3 | 4 | 4 |
+| Com diálogo normal | 4 | 5 | 6 | 6 |
+| Com bastante diálogo | 6 | 7 | 8 | 8 |
+
+Uma conversa toda natural sempre junta a confiança mínima; uma toda descuidada, nunca. Mas nem a natural é garantia: no nível experiente, com diálogo normal, ela termina acima de 45 com Lívia, Otávio, Cida e Renata, que ainda podem conferir por outro canal.
 
 Sinais de alerta registrados (bits): número novo, urgência, autoridade, pedido de dado, apelo emocional, pedido de segredo e comportamento estranho.
 
-<p align="center"><img src="../../assets/docs/pt-BR/se_invasor.png" alt="Engenharia social, lado Invasor, escolha do disfarce" width="800"></p>
-<p align="center"><em>Figura 9 — Engenharia social, lado Invasor: escolha do disfarce.</em></p>
+<p align="center"><img src="../../assets/docs/pt-BR/se_invasor.png" alt="Engenharia social, lado Invasor: o alvo sorteado e a lista de quem é mais difícil de enganar" width="800"></p>
+<p align="center"><em>Figura 9 — Engenharia social, lado Invasor em Hard: o alvo sorteado e, abaixo, quem é mais difícil de enganar.</em></p>
 
 ### 5.5 Lado Administrador (bot × bot)
 
@@ -503,7 +557,7 @@ O jogador não joga: escolhe o site da vítima (6 tipos), a linguagem (9), até 
 | SQL injection | Um reconhecimento e até 4 tentativas com as regras de `SqlSim.c`; cada técnica evita as defesas já reveladas |
 | DoS | 3 ondas com as regras de `DosSim.c` e a capacidade multiplicada pelo desempenho; da segunda onda em diante o bot pode mirar o vetor mais aberto. Passa se a disponibilidade média ficar abaixo de 75 % |
 | Força bruta | Senha do administrador mais forte com a política de senha forte; tempo estimado com Argon2id ou SHA-256, conforme a compra; a 2FA barra a entrada mesmo com a senha quebrada |
-| Engenharia social | Nível de cuidado da vítima = 1 + treinamento + confirmação por outro canal; a conversa usa os textos do modo Invasor e mostra os dois celulares |
+| Engenharia social | Nível de cuidado da vítima = 1 + treinamento + confirmação por outro canal; a conversa usa os textos do modo Invasor, com a Marina de alvo, e mostra os dois celulares |
 
 <p align="center"><img src="../../assets/docs/pt-BR/adm_partida.png" alt="Lado Administrador: à esquerda o código da vítima em Java, à direita o terminal do invasor com o ataque barrado pela 2FA" width="800"></p>
 <p align="center"><em>Figura 11 — A partida animada: a vítima programa, o invasor ataca. Aqui a senha caiu, e a 2FA barrou a entrada.</em></p>
@@ -528,16 +582,17 @@ O invasor vence se pelo menos um ataque passar. A rota `GET /api/adm/catalogo` e
 
 | Arquivo | Linhas | Responsabilidade |
 |---|---:|---|
-| `js/app.js` | 369 | Menu inicial, escolha de modo, configurações, tela de placar, inicialização, espera pelo servidor e avisos de erro |
+| `js/app.js` | 381 | Menu inicial, escolha de modo, configurações, tela de placar, inicialização, espera pelo servidor e avisos de erro |
 | `js/api.js` | 32 | Cliente da API: `api.get` e `api.post` (JSON), classe `ErroApi` |
-| `js/ui.js` | 89 | Utilidades de DOM: `el`, `svg`, `limpar`, `icone`, cronômetro `Relogio`, `reduzMovimento` |
-| `js/i18n.js` | 114 | Carrega idiomas, traduz chaves (`t`), formata números, potências e tempos |
+| `js/ui.js` | 101 | Utilidades de DOM: `el`, `svg`, `limpar`, `icone`, `grupoRadio`, cronômetro `Relogio`, `reduzMovimento` |
+| `js/i18n.js` | 117 | Carrega idiomas, traduz chaves (`t`), formata números, potências e tempos |
 | `js/placar.js` | 94 | Placar do jogador no `localStorage` |
+| `js/social-config.js` | 125 | Ajustes da engenharia social: a tela das Configurações, o que fica salvo e o que vai no pedido de cada partida |
 | `js/modos/forca.js` | 377 | Força bruta (Vítima e Invasor) |
 | `js/modos/sqli.js` | 231 | SQL injection |
 | `js/modos/dos.js` | 273 | DoS, incluindo o gráfico de carga em SVG |
-| `js/modos/social.js` | 352 | Engenharia social, incluindo o celular com conversas |
-| `js/modos/admin.js` | 538 | Lado Administrador: tela de configuração e a animação da partida (editor, terminal, gráfico do DoS e celulares) |
+| `js/modos/social.js` | 455 | Engenharia social: o celular com conversas, a escolha e o sorteio do alvo |
+| `js/modos/admin.js` | 539 | Lado Administrador: tela de configuração e a animação da partida (editor, terminal, gráfico do DoS e celulares) |
 | `js/modos/admin-codigo.js` | 214 | Trechos de código da rota de login em cada uma das 9 linguagens, mostrados no editor da vítima |
 
 ### 6.3 Inicialização da interface
@@ -589,6 +644,7 @@ Cada modo exporta `iniciar(ctx)`. O objeto `ctx` é montado por `jogar()` em `ap
 | `cracklab.dificuldade` | Id da dificuldade (0 a 3) |
 | `cracklab.idioma` | Código do idioma (ex.: `pt-BR`) |
 | `cracklab.usuario` | Nome do jogador |
+| `cracklab.social` | Ajustes da engenharia social: `contatos` (0 = automático), `inteligencia` (-1 = automática) e `dialogo` |
 
 `placar.resumo()` calcula pontos da Vítima e do Invasor, vitórias, derrotas, sequência atual e melhor sequência. Partidas do Administrador ficam fora do cabo de guerra; com aposta contam como vitória ou derrota, sem aposta (`venceu: null`) não contam. Partidas antigas, gravadas antes do Administrador existir, passam por `normalizar()` e continuam abrindo. `placar.ultimas(30)` alimenta a tabela da tela de placar.
 
@@ -641,6 +697,7 @@ Cada idioma é um arquivo JSON plano (`chave → texto`) em `web/i18n/`. As chav
 | Chave faltando | Cai no inglês (`en-US`) |
 | Falas de um servidor anterior | `t()` também entende as chaves internas que ele manda: calcula o código e acha o texto |
 | Variáveis | `{n}`, `{s}` etc. são substituídas por `t(chave, params)`; precisam ser as mesmas do `pt-BR` |
+| Concordância | `{g:atenta\|atento}` vira a palavra que combina com o alvo do Invasor (feminino, depois masculino). Só existe nos textos desse lado |
 | Números | `fmtNum` usa `Intl.NumberFormat` do idioma; potências grandes aparecem como `6,6 × 10¹⁸` |
 
 ---
@@ -669,6 +726,8 @@ O `CMakeLists.txt` compila com `-Wall -Wextra` e não gera avisos. As opções d
 | Container | `docker build` + `docker run -e PORT=10000` | Servidor sobe e responde |
 | Ponta a ponta na internet | `GET https://cracklab-two.vercel.app/api/estado` | Resposta vinda do Render (`x-render-origin-server: Render`) |
 | Partidas no site no ar, em 30/12/2026 | Playwright em `https://cracklab-two.vercel.app`: uma partida de cada modo até o fim, mais duas de engenharia social (como Invasor e em inglês) | 7 partidas terminadas, sem erros no console e sem código no lugar das falas |
+| Engenharia social com os ajustes, em 01/01/2027 | Playwright: 3 e 10 contatos, valores salvos inválidos, restaurar o padrão, escolha e sorteio do alvo, sair no meio do sorteio, partidas inteiras nos três diálogos e os 16 idiomas em 390, 820 e 1240 px | Sem erros no console, sem texto cortado e sem rolagem lateral |
+| Página e servidor de versões diferentes, em 01/01/2027 | Playwright: a interface nova com o servidor anterior e a interface anterior com o servidor novo | Partidas até o fim nos dois casos, com os quatro contatos e o alvo de antes |
 | Proteção do modo local | Pedido com `Host: evil.com` | `403` |
 | Lado Administrador no navegador | Playwright: partida animada em pt-BR com aposta, árabe com movimento reduzido, tela de 390 px, sair no meio da animação e placar antigo no `localStorage` | Sem erros no console; nada fica rodando depois de sair |
 
@@ -680,19 +739,19 @@ Com o servidor compilado em `build/` (seção 8):
 python3 -m unittest discover -s CrackLab/tests
 ```
 
-São 54 testes. Eles sobem o servidor numa porta livre, numa pasta temporária, e não precisam de nenhum pacote além do Python 3. Os programas em C são compilados na hora, com AddressSanitizer e UBSan quando o compilador tem os dois. O que a máquina não tiver (compilador C, Node 22, Linux) é pulado, com o motivo.
+São 71 testes. Eles sobem o servidor numa porta livre, numa pasta temporária, e não precisam de nenhum pacote além do Python 3. Os programas em C são compilados na hora, com AddressSanitizer e UBSan quando o compilador tem os dois. O que a máquina não tiver (compilador C, Node 22, Linux) é pulado, com o motivo.
 
 | Arquivo | O que confere |
 |---|---|
 | `test_unidades.py` | Roda os programas de `tests/c/`: UTF-8, JSON, sorteio, hash, SHA-256, análise de senha, partidas (vagas, trava, jogos inteiros nos 4 níveis) e HTTP (prazos, envios parciais, vagas) |
-| `test_engsocial.py` | Respostas de cada opção, impostor em segredo, códigos das falas em todos os idiomas |
+| `test_engsocial.py` | Respostas de cada opção, impostor em segredo, códigos das falas em todos os idiomas, número de contatos, inteligência, diálogo, escolha e sorteio do alvo |
 | `test_admin.py` | Lado Administrador: configuração inválida, vencedor, aposta, conversas, linguagem, 2FA, catálogo |
 | `test_falhas.py` | Memória, threads, sorteio seguro ou descritores que falham; clientes lentos |
 | `test_memoria.py` | Procura na memória do servidor a senha que acabou de ser digitada |
 | `test_texto.py` | Emojis escapados, nomes longos em vários alfabetos, bytes inválidos |
 | `test_placar.py` | Troca de arquivo do histórico sem perder partidas |
 | `test_porta.py` | Portas aceitas e recusadas, `--porta` e `PORT` |
-| `test_interface.py` | Textos usados pela tela, etiquetas de senha, compatibilidade com um servidor anterior |
+| `test_interface.py` | Textos usados pela tela, concordância com o alvo, ajustes salvos no navegador, etiquetas de senha, compatibilidade com um servidor anterior |
 
 Os resultados da última auditoria, com carga, analisadores de memória e de threads e entradas aleatórias, estão no [relatório da auditoria](Auditoria.md#6-testes).
 
@@ -707,7 +766,7 @@ Os resultados da última auditoria, com carga, analisadores de memória e de thr
 | Placar no navegador | Limpar os dados do navegador apaga o placar; não há conta de usuário nem ranking global |
 | Sem limite por IP | Há limite de conexões simultâneas (64) e de partidas (4.096), mas não por pessoa. Alguém que abra 4.096 partidas de uma vez ainda impede novas por até 5 minutos |
 | Código aberto | Quem lê o código-fonte consegue recalcular os códigos das falas da engenharia social, e o texto da conversa já dá pistas. Os códigos tiram a resposta da rede; não são criptografia |
-| Poucos contatos na engenharia social | O celular da Vítima tem sempre os mesmos quatro contatos, e as conversas ficam repetitivas depois de algumas partidas ([Udinocraft/CrackLab#10](https://github.com/Udinocraft/CrackLab/issues/10)) |
+| Conversas com roteiro fixo | Cada contato e cada disfarce têm sempre as mesmas falas. São 754 por idioma, mas quem joga muito acaba reconhecendo o texto |
 | Senhas comuns | A lista tem 122 senhas, quase todas no alfabeto latino |
 | Sem HTTPS próprio | Na internet, o HTTPS vem do proxy da hospedagem |
 | macOS | Ainda não foi testado; os testes só rodaram no Linux |

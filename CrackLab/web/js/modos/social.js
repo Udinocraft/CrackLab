@@ -1,12 +1,19 @@
-// Modo Engenharia Social. Sem cronometro: a dificuldade e o nivel do bot.
-// O back-end (EngSocial.c) decide quem e o impostor, o efeito de cada
-// opcao e as respostas; aqui so mostramos as conversas.
+// Modo Engenharia Social. Sem cronometro: a dificuldade muda os contatos,
+// as chances e o nivel dos bots. O back-end (EngSocial.c) decide quem e o
+// impostor, o efeito de cada opcao e as respostas; aqui so mostramos.
 
 import { api } from '../api.js';
 import { t, fmtNum } from '../i18n.js';
-import { el, limpar, esperar, reduzMovimento } from '../ui.js';
+import { el, limpar, esperar, grupoRadio, reduzMovimento } from '../ui.js';
+import { ajustesDoPedido, nivelBot, nomeNivel, totalContatos } from '../social-config.js';
 
-const CORES = { mae: '#C2557A', irmao: '#3C7DD9', amiga: '#E08A1E', suporte: '#6B3FA0', marina: '#1E9E6A' };
+const CORES = {
+  mae: '#C2557A', irmao: '#3C7DD9', amiga: '#E08A1E', suporte: '#6B3FA0', pai: '#2A7C93',
+  socia: '#A8479A', cliente: '#C2603A', contador: '#55713B', banco: '#2B55A8', entrega: '#9A6118',
+  marina: '#1E9E6A', caio: '#3C7DD9', cida: '#C2557A', beto: '#E08A1E', livia: '#6B3FA0',
+  renata: '#B23A41', duda: '#2A7C93', otavio: '#5B6B85', sonia: '#A8479A', hugo: '#55713B',
+};
+const ALVOS_HOMENS = new Set(['caio', 'beto', 'otavio', 'hugo']);   // para a concordancia dos textos
 
 export function iniciar(ctx) {
   return ctx.lado === 'vitima' ? vitima(ctx) : invasor(ctx);
@@ -37,8 +44,10 @@ function resultado(venceu, texto) {
 
 async function vitima(ctx) {
   const { main } = ctx;
-  let s = await api.post('/api/se/vitima/iniciar', { usuario: ctx.usuario, dificuldade: ctx.estado.dificuldade });
-  const nivelBot = s.nivel;
+  let s = await api.post('/api/se/vitima/iniciar', {
+    usuario: ctx.usuario, dificuldade: ctx.estado.dificuldade, ...ajustesDoPedido(ctx.estado),
+  });
+  const nivel = s.nivel;
   const sessao = s.sessao;
   const conversas = s.contatos.map(() => []);
   const naoLidas = s.contatos.map(() => 0);
@@ -101,7 +110,7 @@ async function vitima(ctx) {
     limpar(statusJogo).append(
       el('span', {}, t('se.v.verificacoes'), ' ', el('b', {}, String(s.verificacoes))),
       el('span', {}, t('se.v.vidas'), ' ', el('b', {}, String(s.vidas))),
-      el('span', {}, t('se.v.nivel'), ' ', el('b', {}, ctx.nomeDificuldade(nivelBot))));
+      el('span', {}, t('se.v.nivel'), ' ', el('b', {}, nomeNivel(nivel))));
   }
 
   function desenharLista() {
@@ -249,104 +258,198 @@ async function vitima(ctx) {
 
 // ================================ INVASOR ================================
 
+// Nome do alvo e concordancia, para os textos com {alvo} e {g:...|...}
+const pessoa = (nome) => ({ alvo: t(`se.a.${nome}`), g: ALVOS_HOMENS.has(nome) ? 'm' : 'f' });
+
+// Quem pode ser atacado, do mais dificil ao mais facil de enganar.
+// 'indice' e o numero do alvo no servidor.
+function alvosPossiveis(estado) {
+  return estado.social.alvos.slice(0, totalContatos(estado))
+    .map((a, indice) => ({ ...a, indice }))
+    .sort((a, b) => b.resistencia - a.resistencia);
+}
+
+function ficha({ nome, resistencia }) {
+  const rotulo = t(`se.a.${nome}`);
+  return [avatar(nome, rotulo),
+    el('span', {}, el('b', {}, rotulo), el('small', {}, t(`se.a.${nome}.d`))),
+    el('span', { class: 'resistencia' }, t(`se.i.resist.${Math.ceil(resistencia / 20) - 1}`),
+      el('span', { class: 'medidor', 'aria-hidden': 'true' }, el('span', { style: { width: `${resistencia}%` } })))];
+}
+
+// Escolha do disfarce e do alvo. Em Hard e Ultra Hard o servidor sorteia
+// o alvo: aqui so mostramos o sorteio e, abaixo, quem e mais dificil de enganar.
 async function invasor(ctx) {
-  const { main } = ctx;
-  const personas = ['primo', 'suporte', 'colega'];
-  const lista = el('div', { class: 'personas' }, personas.map((p, i) => el('button', {
-    class: 'persona', type: 'button', onclick: () => comecar(i),
-  },
-  avatar(p === 'suporte' ? 'suporte' : p === 'primo' ? 'irmao' : 'amiga', t(`se.p.${p}`)),
-  el('h3', {}, t(`se.p.${p}`)),
-  el('p', {}, t(`se.p.${p}.d`)))));
+  const { main, estado } = ctx;
+  const alvos = estado.social ? alvosPossiveis(estado) : [];   // servidor anterior: so a Marina
+  const sorteia = alvos.length > 0 && estado.dificuldades[estado.dificuldade].sorteiaAlvo;
+  let persona = 0;
+  let alvo = 0;
+  let saiu = false;
+  ctx.definirLimpeza(() => { saiu = true; });
+
+  const disfarces = grupoRadio({ class: 'personas', 'aria-label': t('se.i.escolha') }, ['primo', 'suporte', 'colega'].map((p, i) => ({
+    valor: i,
+    classe: 'persona',
+    dentro: [avatar(p === 'suporte' ? 'suporte' : p === 'primo' ? 'irmao' : 'amiga', t(`se.p.${p}`)),
+      el('h3', {}, t(`se.p.${p}`)),
+      el('p', {}, t(`se.p.${p}.d`))],
+  })), persona, (i) => { persona = i; });
+
+  const iniciarPartida = () => api.post('/api/se/invasor/iniciar', {
+    usuario: ctx.usuario, dificuldade: estado.dificuldade, persona, alvo, ...ajustesDoPedido(estado),
+  });
+  const botao = el('button', { class: 'btn btn-principal', type: 'button' }, t(sorteia ? 'se.i.sorteio.botao' : 'se.i.comecar'));
 
   main.append(cabecalho(ctx, t('se.i.titulo'), t('se.i.sub')),
     el('section', { class: 'bloco' },
-      el('p', {}, t('se.i.regras', { nivel: ctx.nomeDificuldade(ctx.estado.dificuldade) })),
+      el('p', {}, t('se.i.regras', { nivel: nomeNivel(nivelBot(estado)) })),
       el('h2', {}, t('se.i.escolha')),
-      lista),
-    el('p', { class: 'nota' }, t('se.i.nota')));
+      disfarces));
 
-  async function comecar(indice) {
-    const s0 = await api.post('/api/se/invasor/iniciar', { usuario: ctx.usuario, dificuldade: ctx.estado.dificuldade, persona: indice });
-    limpar(main);
-    let s = s0;
-    const persona = s0.persona;
-    let ocupado = false;
-    const mensagens = [];
+  if (sorteia) {
+    main.append(...blocosSorteio());
+  } else {
+    botao.onclick = async () => {
+      botao.disabled = true;
+      const s0 = await iniciarPartida().catch((e) => { botao.disabled = false; throw e; });
+      if (!saiu) conversar(ctx, s0);
+    };
+    main.append(el('section', { class: 'bloco' },
+      alvos.length > 0 && [
+        el('h2', {}, t('se.i.alvo.escolha')),
+        el('p', { class: 'texto-2' }, t('se.i.alvo.ajuda')),
+        grupoRadio({ class: 'opcoes-dif', 'aria-label': t('se.i.alvo.escolha') },
+          alvos.map((a) => ({ valor: a.indice, classe: 'opcao-dif alvo', dentro: ficha(a) })), alvo, (i) => { alvo = i; })],
+      el('div', { class: 'acoes' }, botao)));
+  }
+  main.append(el('p', { class: 'nota' }, t('se.i.nota')));
 
-    const medidor = el('span', { style: { width: '0%' } });
-    const rotuloSusp = el('p', { class: 'texto-2', 'aria-live': 'polite' });
-    const coluna = el('div', {},
+  function blocosSorteio() {
+    const roleta = el('div', { class: 'roleta', 'aria-hidden': 'true' }, avatar('', '?'), el('b', {}, '?'));
+    const aviso = el('p', { class: 'texto-2', role: 'status' },
+      t('se.i.sorteio.ajuda', { dif: ctx.nomeDificuldade(estado.dificuldade), n: alvos.length }));
+    const lugares = new Map(alvos.map((a) => [a.nome, el('li', { class: 'opcao-dif alvo' }, ficha(a))]));
+    const mostrar = (nome) => limpar(roleta).append(avatar(nome, t(`se.a.${nome}`)), el('b', {}, t(`se.a.${nome}`)));
+
+    botao.onclick = async () => {
+      const travar = (sim) => [botao, ...disfarces.children].forEach((b) => { b.disabled = sim; });
+      travar(true);
+      const s0 = await iniciarPartida().catch((e) => { travar(false); throw e; });
+      if (saiu) return;
+      aviso.textContent = t('se.i.sorteio.girando');
+      if (!reduzMovimento()) {
+        for (let i = 0, ms = 60; ms < 320; i++, ms *= 1.1) {
+          mostrar(alvos[i % alvos.length].nome);
+          await esperar(ms);
+          if (saiu) return;
+        }
+      }
+      mostrar(s0.alvo);
+      roleta.classList.add('saiu');
+      lugares.get(s0.alvo).setAttribute('aria-current', 'true');
+      limpar(aviso).append(t('se.i.sorteio.saiu', pessoa(s0.alvo)), el('br'), t(`se.a.${s0.alvo}.d`));
+      botao.textContent = t('se.i.comecar');
+      botao.onclick = () => conversar(ctx, s0);
+      botao.disabled = false;
+      botao.focus();
+    };
+
+    return [
       el('section', { class: 'bloco bloco-destaque' },
-        el('h3', {}, t('se.i.disfarce', { p: t(`se.p.${persona}`) })),
-        el('p', { class: 'texto-2' }, t(`se.p.${persona}.d`)),
-        el('div', { class: 'suspeita' },
-          el('div', { class: 'rotulo' }, t('se.i.suspeita')),
-          el('div', { class: 'medidor' }, medidor),
-          rotuloSusp),
-        el('p', { class: 'texto-2' }, t('se.i.objetivo'))),
-      el('section', { class: 'bloco' }, el('h3', {}, t('se.i.dica.titulo')),
-        el('ul', { class: 'dicas' }, ['se.i.dica1', 'se.i.dica2', 'se.i.dica3'].map((k) => el('li', {}, t(k))))));
-
-    const telaCel = el('div', { class: 'tela-cel' });
-    const celular = el('div', { class: 'celular' }, telaCel);
-    main.append(cabecalho(ctx, t('se.i.titulo'), t('se.i.sub')), el('div', { class: 'social' }, coluna, celular));
-
-    function desenharSuspeita() {
-      const v = Math.min(100, s.suspeita);
-      medidor.style.width = `${Math.max(2, v)}%`;
-      rotuloSusp.textContent = v < 25 ? t('se.i.susp.0') : v < 45 ? t('se.i.susp.1') : v < 75 ? t('se.i.susp.2') : t('se.i.susp.3');
-    }
-
-    function desenharCelular() {
-      const conversa = el('div', { class: 'conversa', 'aria-live': 'polite' },
-        mensagens.length ? mensagens.map((m) => el('div', { class: `bolha ${m.tipo} ${m.classe || ''}` }, m.texto))
-          : el('div', { class: 'bolha sistema' }, t('se.i.comece')));
-      const opcoes = el('div', { class: 'cel-opcoes' });
-      if (!s.fim && s.opcoes) for (const o of s.opcoes) opcoes.append(el('button', { type: 'button', onclick: () => enviar(o.slot) }, t(o.chave)));
-      limpar(telaCel).append(
-        el('div', { class: 'cel-topo' }, avatar('marina', 'Marina'), el('h3', {}, t('se.i.alvo'))),
-        conversa, opcoes);
-      conversa.scrollTop = conversa.scrollHeight;
-    }
-
-    async function enviar(slot) {
-      if (ocupado || s.fim) return;
-      ocupado = true;
-      const r = await api.post('/api/se/invasor/responder', { sessao: s0.sessao, slot })
-        .catch((e) => { ocupado = false; throw e; });
-      mensagens.push({ tipo: 'minha', texto: t(r.enviada) });
-      s = Object.assign({}, s, { opcoes: null });
-      desenharCelular();
-      const conv = telaCel.querySelector('.conversa');
-      const dig = el('div', { class: 'digitando' }, t('se.cel.digitando'));
-      conv.append(dig);
-      conv.scrollTop = conv.scrollHeight;
-      await pausa(1000);
-      s = r;
-      mensagens.push(r.fim ? { tipo: 'sistema', texto: t(r.resposta), classe: r.venceu ? 'ok' : 'mal' } : { tipo: 'deles', texto: t(r.resposta) });
-      desenharSuspeita();
-      desenharCelular();
-      ocupado = false;
-      if (r.fim) terminar(r);
-    }
-
-    function terminar(r) {
-      ctx.registrarPartida(r.partida);
-      const sinais = r.sinais || [];
-      coluna.prepend(resultado(r.venceu, t(`se.i.fim.texto.${r.motivo}`)),
-        el('section', { class: 'bloco' },
-          el('h3', {}, t('se.i.sinais.titulo')),
-          sinais.length
-            ? el('ul', { class: 'sinais' }, sinais.map((x) => el('li', {}, el('b', {}, t(`se.sinal.${x}`)), el('span', {}, t(`se.sinal.${x}.d`)))))
-            : el('p', { class: 'texto-2' }, t('se.i.sinais.nenhum')),
-          el('p', { class: 'nota' }, t('se.i.licao'))),
-        ctx.botoesFim());
-      window.scrollTo({ top: 0, behavior: reduzMovimento() ? 'auto' : 'smooth' });
-    }
-
-    desenharSuspeita();
-    desenharCelular();
+        el('h2', {}, t('se.i.sorteio')), aviso, roleta, el('div', { class: 'acoes' }, botao)),
+      el('section', { class: 'bloco' },
+        el('h2', {}, t('se.i.ranking')),
+        el('p', { class: 'texto-2' }, t('se.i.ranking.ajuda')),
+        el('ol', { class: 'opcoes-dif ranking' }, [...lugares.values()])),
+    ];
   }
 }
 
+function conversar(ctx, s0) {
+  const { main } = ctx;
+  const persona = s0.persona;
+  const nomeAlvo = s0.alvo || 'marina';
+  const quem = pessoa(nomeAlvo);
+  let s = s0;
+  let ocupado = false;
+  const mensagens = [];
+
+  const medidor = el('span', { style: { width: '0%' } });
+  const rotuloSusp = el('p', { class: 'texto-2', 'aria-live': 'polite' });
+  const coluna = el('div', {},
+    el('section', { class: 'bloco bloco-destaque' },
+      el('h3', {}, t('se.i.disfarce', { p: t(`se.p.${persona}`) })),
+      el('p', { class: 'texto-2' }, t(`se.p.${persona}.d`)),
+      el('h3', {}, t('se.i.alvo.atual', quem)),
+      el('p', { class: 'texto-2' }, t(`se.a.${nomeAlvo}.d`)),
+      el('div', { class: 'suspeita' },
+        el('div', { class: 'rotulo' }, t('se.i.suspeita')),
+        el('div', { class: 'medidor' }, medidor),
+        rotuloSusp),
+      el('p', { class: 'texto-2' }, t('se.i.objetivo'))),
+    el('section', { class: 'bloco' }, el('h3', {}, t('se.i.dica.titulo')),
+      el('ul', { class: 'dicas' }, ['se.i.dica1', 'se.i.dica2', 'se.i.dica3'].map((k) => el('li', {}, t(k))))));
+
+  const telaCel = el('div', { class: 'tela-cel' });
+  const celular = el('div', { class: 'celular' }, telaCel);
+  limpar(main).append(cabecalho(ctx, t('se.i.titulo'), t('se.i.sub')), el('div', { class: 'social' }, coluna, celular));
+
+  function desenharSuspeita() {
+    const v = Math.min(100, s.suspeita);
+    medidor.style.width = `${Math.max(2, v)}%`;
+    rotuloSusp.textContent = t(`se.i.susp.${v < 25 ? 0 : v < 45 ? 1 : v < 75 ? 2 : 3}`, quem);
+  }
+
+  function desenharCelular() {
+    const conversa = el('div', { class: 'conversa', 'aria-live': 'polite' },
+      mensagens.length ? mensagens.map((m) => el('div', { class: `bolha ${m.tipo} ${m.classe || ''}` }, m.texto))
+        : el('div', { class: 'bolha sistema' }, t('se.i.comece')));
+    const opcoes = el('div', { class: 'cel-opcoes' });
+    if (!s.fim && s.opcoes) for (const o of s.opcoes) opcoes.append(el('button', { type: 'button', onclick: () => enviar(o.slot) }, t(o.chave, quem)));
+    limpar(telaCel).append(
+      el('div', { class: 'cel-topo' }, avatar(nomeAlvo, quem.alvo), el('h3', {}, quem.alvo)),
+      conversa, opcoes);
+    conversa.scrollTop = conversa.scrollHeight;
+  }
+
+  async function enviar(slot) {
+    if (ocupado || s.fim) return;
+    ocupado = true;
+    const r = await api.post('/api/se/invasor/responder', { sessao: s0.sessao, slot })
+      .catch((e) => { ocupado = false; throw e; });
+    mensagens.push({ tipo: 'minha', texto: t(r.enviada, quem) });
+    s = Object.assign({}, s, { opcoes: null });
+    desenharCelular();
+    const conv = telaCel.querySelector('.conversa');
+    const dig = el('div', { class: 'digitando' }, t('se.cel.digitando'));
+    conv.append(dig);
+    conv.scrollTop = conv.scrollHeight;
+    await pausa(1000);
+    s = r;
+    const resposta = t(r.resposta, quem);
+    mensagens.push(r.fim ? { tipo: 'sistema', texto: resposta, classe: r.venceu ? 'ok' : 'mal' } : { tipo: 'deles', texto: resposta });
+    desenharSuspeita();
+    desenharCelular();
+    ocupado = false;
+    if (r.fim) terminar(r);
+  }
+
+  function terminar(r) {
+    ctx.registrarPartida(r.partida);
+    const sinais = r.sinais || [];
+    coluna.prepend(resultado(r.venceu, t(`se.i.fim.texto.${r.motivo}`, quem)),
+      el('section', { class: 'bloco' },
+        el('h3', {}, t('se.i.sinais.titulo')),
+        sinais.length
+          ? el('ul', { class: 'sinais' }, sinais.map((x) => el('li', {}, el('b', {}, t(`se.sinal.${x}`)), el('span', {}, t(`se.sinal.${x}.d`)))))
+          : el('p', { class: 'texto-2' }, t('se.i.sinais.nenhum')),
+        el('p', { class: 'nota' }, t('se.i.licao'))),
+      ctx.botoesFim());
+    window.scrollTo({ top: 0, behavior: reduzMovimento() ? 'auto' : 'smooth' });
+  }
+
+  desenharSuspeita();
+  desenharCelular();
+  window.scrollTo(0, 0);
+}

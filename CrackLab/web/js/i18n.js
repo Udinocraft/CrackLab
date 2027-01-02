@@ -66,8 +66,11 @@ function codigoDaFala(chave) {
 }
 
 // t('chave', {n: 3}) -> substitui {n}
+// "{g:atenta|atento}" concorda com a pessoa da frase: feminino, ou
+// masculino com {g: 'm'}
 export function t(chave, params) {
   let s = dicionario[chave] ?? dicionario[codigoDaFala(chave)] ?? chave;
+  s = s.replace(/\{g:([^|}]*)\|([^}]*)\}/g, (_, f, m) => (params && params.g === 'm' ? m : f));
   if (params) s = s.replace(/\{(\w+)\}/g, (m, k) => (params[k] !== undefined ? params[k] : m));
   return s;
 }

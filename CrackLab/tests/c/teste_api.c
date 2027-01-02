@@ -70,10 +70,15 @@ static Volta pedir(const char *metodo, const char *rota, const char *consulta, c
 }
 static Volta mandar(const char *rota, const char *corpo) { return pedir("POST", rota, "", corpo); }
 
-/* Comeca uma partida e guarda o id dela em 'id' (vazio se nao comecou). */
+/* Comeca uma partida e guarda o id dela em 'id' (vazio se nao comecou). Os
+   ajustes vao ao acaso, dentro e fora da faixa: so a engenharia social os le. */
 static int comecar_em(const char *rota, int dificuldade, char id[33]) {
-    char corpo[32];
-    snprintf(corpo, sizeof(corpo), "{\"dificuldade\":%d}", dificuldade);
+    char corpo[160];
+    int n = snprintf(corpo, sizeof(corpo), "{\"dificuldade\":%d", dificuldade);
+    if (aleatorio_int(4))
+        n += snprintf(corpo + n, sizeof(corpo) - (size_t)n, ",\"contatos\":%d,\"inteligencia\":%d,\"dialogo\":%d,\"persona\":%d,\"alvo\":%d",
+                      aleatorio_int(15) - 2, aleatorio_int(6) - 1, aleatorio_int(5) - 1, aleatorio_int(5) - 1, aleatorio_int(14) - 2);
+    snprintf(corpo + n, sizeof(corpo) - (size_t)n, "}");
     Volta v = mandar(rota, corpo);
     const char *p = strstr(v.corpo, "\"sessao\":\"");
     snprintf(id, 33, "%s", p ? p + 10 : "");
@@ -233,10 +238,11 @@ static const char *const JOGADAS[QTD_INICIOS][3] = {   /* na ordem de INICIOS */
 /* Um lance ao acaso, de -1 a 8: bom, repetido ou impossivel. */
 static Volta jogar_ao_acaso(int k, const char *id) {
     int a = aleatorio_int(10) - 1, b = aleatorio_int(10) - 1, c = aleatorio_int(10) - 1;
+    int contato = aleatorio_int(SE_C_TOTAL + 2) - 1;
     char corpo[512];
     snprintf(corpo, sizeof(corpo), "{\"sessao\":\"%s\",\"senha\":\"lua %d%d\",\"classes\":%d,\"compMin\":%d,\"compMax\":%d,"
              "\"tecnica\":%d,\"contato\":%d,\"slot\":%d,\"comprar\":[%d,%d,%d],\"defesas\":[%d,%d,%d],\"alocacao\":[%d,%d,%d]}",
-             id, a, b, a, b, c, a, b, c, a, b, c, a, b, c, a, b, c);
+             id, a, b, a, b, c, a, contato, c, a, b, c, a, b, c, a, b, c);
     return mandar(JOGADAS[k][aleatorio_int(JOGADAS[k][1] ? 3 : 1)], corpo);
 }
 

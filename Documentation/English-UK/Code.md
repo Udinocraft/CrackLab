@@ -31,11 +31,11 @@ Version 3.0 replaced the terminal interface of versions 1.x and 2.x with a **web
 |---|---|
 | Back-end language | C11 (POSIX: sockets and pthreads) |
 | Front-end language | HTML5, CSS3 and JavaScript (ES modules, no framework and no build step) |
-| Own C code | 4,648 lines in 29 files (`.c` and `.h`) |
-| JavaScript | 2,683 lines in 11 modules |
-| CSS | 499 lines |
+| Own C code | 4,862 lines in 29 files (`.c` and `.h`) |
+| JavaScript | 2,939 lines in 12 modules |
+| CSS | 527 lines |
 | Third-party library | Argon2 reference implementation (CC0 / Apache 2.0), in `third_party/argon2/` |
-| Languages | 16, with 817 text keys per full language |
+| Languages | 16, with 1,369 text keys per full language |
 | Run-time dependencies | None besides libc and pthreads |
 
 <p align="center"><img src="../../assets/docs/en-GB/inicio.png" alt="CrackLab home screen with the choice between Victim, Invader and Administrator" width="800"></p>
@@ -53,7 +53,7 @@ flowchart LR
         UI["index.html + css/app.css"]
         APP["js/app.js<br/>menus, scoreboard, settings"]
         MODES["js/modos/*.js<br/>screens for each attack"]
-        LS[("localStorage<br/>scoreboard, language,<br/>difficulty, name")]
+        LS[("localStorage<br/>scoreboard, language, name,<br/>difficulty, settings")]
         UI --> APP --> MODES
         APP <--> LS
     end
@@ -111,7 +111,7 @@ CrackLab/                       (repository root)
     ├── ForcaBruta.c / .h       Password analysis and attack simulation
     ├── SqlSim.c / .h           SQL injection: techniques × defences
     ├── DosSim.c / .h           DoS: load × capacity model
-    ├── EngSocial.c / .h        Social engineering: chats, impostor and suspicion
+    ├── EngSocial.c / .h        Social engineering: chats, contacts, impostor, targets and suspicion
     ├── AdminSim.c / .h         Administrator side: budget, purchases and bot-versus-bot attacks
     ├── tests/                  Tests in Python (unittest) and in C, no dependencies
     ├── third_party/argon2/     Argon2 (reference) + BLAKE2b
@@ -120,7 +120,7 @@ CrackLab/                       (repository root)
         ├── vercel.json         /api/* rewrite to Render and headers
         ├── robots.txt / sitemap.xml
         ├── css/app.css
-        ├── js/                 app.js, api.js, ui.js, i18n.js, placar.js
+        ├── js/                 app.js, api.js, ui.js, i18n.js, placar.js, social-config.js
         │   └── modos/          forca.js, sqli.js, dos.js, social.js, admin.js, admin-codigo.js
         ├── i18n/               One JSON file per language (16)
         ├── fonts/              Chakra Petch (OFL licence)
@@ -137,7 +137,7 @@ CrackLab/                       (repository root)
 |---|---:|---|---|
 | `Servidor.c` | 116 | Entry point. Reads `--porta`, `--web`, `--host` and the `PORT` variable, checks the random number generator, measures Argon2id speed and starts the server. | `main`, `ler_porta`, `achar_pasta_web` |
 | `Http.c` | 424 | HTTP/1.1 server: accepts connections, reads the request within a deadline, serves files from `web/` and hands `/api/...` to the API. Details in the [HTTP report](HTTP.md). | `http_servir`, `atender`, `receber`, `enviar_tudo`, `servir_arquivo`, `caminho_seguro`, `host_permitido` |
-| `Api.c` | 1244 | API router, session table, deadlines and response serialisation. | `api_tratar`, `sessao_nova`, `sessao_achar`, `escrever_fim`, `rota_*` |
+| `Api.c` | 1295 | API router, session table, deadlines and response serialisation. | `api_tratar`, `sessao_nova`, `sessao_achar`, `escrever_fim`, `rota_*` |
 | `Json.c` | 254 | Writes JSON into a self-growing buffer and reads fields from the root object. Long texts are cut between characters. | `json_abre_obj`, `json_str`, `json_ler_str`, `json_ler_arr_int` |
 | `Utf8.c` | 33 | Reads and writes one Unicode character in UTF-8; anything invalid becomes `U+FFFD`. | `utf8_ler`, `utf8_escrever` |
 | `Config.c` | 33 | Difficulty table. | `config_tempo_de`, `config_validar`, `config_mostrar_indicador_forca` |
@@ -147,7 +147,7 @@ CrackLab/                       (repository root)
 | `ForcaBruta.c` | 493 | Password analysis in any alphabet, common password list, speed measurement and attack simulation. | `fb_analisar`, `fb_simular`, `fb_avaliar_plano`, `fb_gerar_senha_bot` |
 | `SqlSim.c` | 179 | SQL injection strategy game. | `sq_vitima_rodada`, `sq_invasor_agir`, `sq_bloqueia` |
 | `DosSim.c` | 216 | Simulation of load waves. | `ds_vitima_onda`, `ds_invasor_onda`, `ds_rodar_onda`, `ds_distribuir_ataque`, `ds_vetor_mais_aberto` |
-| `EngSocial.c` | 193 | Chat rules, impostor, checks and suspicion. | `se_vitima_responder`, `se_vitima_denunciar`, `se_invasor_responder` |
+| `EngSocial.c` | 299 | Chat rules: contacts, impostor, checks, targets, suspicion and dialogue length. | `se_vitima_iniciar`, `se_vitima_responder`, `se_vitima_denunciar`, `se_invasor_iniciar`, `se_invasor_responder` |
 | `AdminSim.c` | 306 | Administrator side: how well each language fits each site, budget, defence purchases and the bot's attacks, reusing the other modules' rules. | `ad_jogar`, `ad_config_valida`, `ad_adequacao`, `ad_traco`, `ad_custo` |
 | `Placar.c` | 45 | Appends one line per match to `cracklab_historico.txt` and switches files every 1 MiB (local mode only). | `placar_registrar` |
 
@@ -210,17 +210,34 @@ The deadline uses `CLOCK_MONOTONIC`, which does not change if the system clock i
 
 Difficulty is chosen **in the browser** and sent in the `dificuldade` field of the request that starts each match (`dif_do_pedido` in `Api.c`). So every player has their own, even on a shared server.
 
-| Id | Name | Time per decision | Password strength meter | In social engineering |
-|---:|---|---:|:---:|---|
-| 0 | Easy | 60 s | ✅ | Beginner bot |
-| 1 | Ok | 30 s | ✅ | Intermediate bot |
-| 2 | Hard | 10 s | ❌ | Clever bot |
-| 3 | Ultra Hard | 3 s | ❌ | Expert bot |
+| Id | Name | Time per decision | Password strength meter | Social engineering bots | Contacts | Invader's target |
+|---:|---|---:|:---:|---|---:|---|
+| 0 | Easy | 60 s | ✅ | Beginner | 5 | Chosen |
+| 1 | Ok | 30 s | ✅ | Intermediate | 6 | Chosen |
+| 2 | Hard | 10 s | ❌ | Clever | 8 | Drawn |
+| 3 | Ultra Hard | 3 s | ❌ | Expert | 10 | Drawn |
 
-Social engineering **has no timer**: difficulty only sets the bot's level.
+Social engineering **has no timer**. There, difficulty sets how many contacts take part, the Victim's checks and lives, the bots' intelligence and whether the Invader chooses the target or gets one drawn at random.
 
-<p align="center"><img src="../../assets/docs/en-GB/configuracoes.png" alt="Settings screen with difficulty, language and player name" width="800"></p>
-<p align="center"><em>Figure 2 — Settings: difficulty, language and player name are stored in the browser.</em></p>
+**Social engineering settings.** The *Set up social engineering* button in Settings changes the contacts and the bots without touching the difficulty. The settings travel in the request that starts each match, and the server applies them (`ajustes_social` in `Api.c`):
+
+| Field | Values | Automatic |
+|---|---|---|
+| `contatos` (contacts) | 3 to 10 (above or below that, the limit applies) | 0: the difficulty's number |
+| `inteligencia` (intelligence) | 0 (beginner) to 3 (expert) | Any other value: the difficulty's |
+| `dialogo` (dialogue) | 0 (short), 1 (normal) or 2 (long) | Any other value: normal |
+
+A request without `contatos` comes from a page opened before the field existed. It plays with the texts it has: four contacts (mum, brother, friend and support) and Marina as the target.
+
+<table>
+<tr>
+<td><img src="../../assets/docs/en-GB/configuracoes.png" alt="Settings screen with difficulty, social engineering, language and player name"></td>
+<td><img src="../../assets/docs/en-GB/config_social.png" alt="Set up social engineering screen with contacts, bot intelligence and bot dialogue"></td>
+</tr>
+<tr>
+<td colspan="2" align="center"><em>Figure 2 — Settings, stored in the browser, and the screen behind the Set up social engineering button.</em></td>
+</tr>
+</table>
 
 ### 4.5 Password hashing: Argon2id
 
@@ -438,15 +455,31 @@ On the Invader side, the defending bot **reacts** to what the player did in the 
 
 ### 5.4 Social engineering
 
-Text conversations with reply options. **There is no timer.**
+Text conversations with reply options. **There is no timer.** The number of contacts and the bots' intelligence and dialogue can be adjusted ([section 4.4](#44-difficulty)).
 
-**Victim:** the player has a website (admin panel with a password, a 2FA code and an admin e-mail) and a phone with chats from their mum, brother, a friend and support. One of them is an **impostor**. The player replies, can check a contact through another channel (a limited number of times) and has to report the right impostor without giving away critical information.
+**Victim:** the player has a website (admin panel with a password, a 2FA code and an admin e-mail) and a phone with messages from 3 to 10 contacts, drawn from ten: mum, brother, friend, support, dad, business partner, customer, accountant, bank and delivery company. One of them is an **impostor**. The player replies, can check a contact through another channel (a limited number of times) and has to report the right impostor without giving away critical information.
 
 | Rule | Easy | Ok | Hard | Ultra Hard |
 |---|---:|---:|---:|---:|
+| Contacts, on automatic | 5 | 6 | 8 | 10 |
 | Checks through another channel | 3 | 2 | 1 | 1 |
 | Lives (wrong reports allowed) | 2 | 2 | 1 | 1 |
-| Impostor's messages | Obvious | Obvious | Subtle | Subtle + red herrings from real contacts |
+| Chance of finding the impostor by luck alone, without reading | 100 % | 67 % | 25 % | 20 % |
+
+| Intelligence | Impostor's messages |
+|---|---|
+| Beginner | Obvious |
+| Intermediate | Starts out convincing and slips up when asking for something |
+| Clever | Convincing to the end |
+| Expert | Convincing to the end, and the real contacts open with an odd message (a red herring) |
+
+| Dialogue | Impostor's messages | From each real contact | From the Invader to the target |
+|---|---:|---:|---:|
+| Short | 2 | 1 | 3 |
+| Normal | 3 | 2 | 4 |
+| Long | 5 | 4 | 6 |
+
+The extra messages in "long" are small talk. On the Victim's phone they use the same texts for the impostor and for the real contact, so they don't say who is who. They only matter once the player has given away the dashboard's e-mail: from then on, telling the impostor about a habit ends the match for leaking too much information.
 
 | Ending | Result |
 |---|---|
@@ -458,7 +491,7 @@ Text conversations with reply options. **There is no timer.**
 <p align="center"><img src="../../assets/docs/en-GB/se_vitima.png" alt="Social engineering, Victim side: the site dashboard and, on the phone, the supposed mum dodges the question and asks for the site email" width="800"></p>
 <p align="center"><em>Figure 8 — Social engineering, Victim side: the site dashboard and the chat with the impostor posing as the mum.</em></p>
 
-**Lines as codes.** A line's internal key says whose it is: `se.v.imp.irmao.1.o` is the second message from the impostor posing as the brother. So the API sends, and the language files use, only a code: `se.c.7600bde7`, the 32-bit FNV-1a of the key. Each reply option is identified by its position on the screen (`slot`, from 0 to 2), which the server shuffles. The impostor's identity only comes out when the match ends or when the player spends a verification on them.
+**Lines as codes.** A line's internal key says whose it is: `se.v.imp.irmao.1.o` is the second stage of the story told by the impostor posing as the brother. So the API sends, and the language files use, only a code: `se.c.7600bde7`, the 32-bit FNV-1a of the key. Each reply option is identified by its position on the screen (`slot`, from 0 to 2), which the server shuffles. The impostor's identity only comes out when the match ends or when the player spends a verification on them.
 
 To translate or review the lines, this listing shows the code, the internal key and the text side by side:
 
@@ -466,18 +499,39 @@ To translate or review the lines, this listing shows the code, the internal key 
 python3 CrackLab/tests/conversas.py en-US
 ```
 
-**Invader:** the roles are swapped. The player picks a disguise (Cousin Leo, Rafael from HostCloud support, or Julia from the agency) and, for each message, the option that raises the least suspicion. At the end, the game shows the **red flags** the player left behind.
+**Invader:** the roles are swapped. The player picks a disguise (Cousin Leo, Rafael from HostCloud support, or Julia from the agency) and tries to get a **target**'s verification code, choosing for each message the option that raises the least suspicion. On Easy and Ok they also choose the target. On **Hard and Ultra Hard the server draws the target**, with the same chance for everyone and even if the request names one; below the draw, the screen shows who is hardest to fool. At the end, the game shows the **red flags** the player left behind.
 
-| Rule | Easy | Ok | Hard | Ultra Hard |
+With *n* contacts, the possible targets are the first *n* in this list, which alternates easy and hard ones:
+
+| Order | Target | Name in the API | Resistance | Weight on suspicion |
+|---:|---|---|---:|---:|
+| 1 | Marina | `marina` | 50 | ×1.00 |
+| 2 | Kyle | `caio` | 10 | ×0.68 |
+| 3 | Cheryl | `cida` | 90 | ×1.32 |
+| 4 | Bobby | `beto` | 30 | ×0.84 |
+| 5 | Olivia | `livia` | 70 | ×1.16 |
+| 6 | Renata | `renata` | 100 | ×1.40 |
+| 7 | Daisy | `duda` | 20 | ×0.76 |
+| 8 | Oscar | `otavio` | 80 | ×1.24 |
+| 9 | Sonia | `sonia` | 40 | ×0.92 |
+| 10 | Hugo | `hugo` | 60 | ×1.08 |
+
+Each message adds to the suspicion the option's value × the target's weight × the intelligence multiplier. From 45 the target is suspicious; at 100 they block the player.
+
+| Target's intelligence | Beginner | Intermediate | Clever | Expert |
 |---|---:|---:|---:|---:|
 | Suspicion multiplier | 0.6 | 1.0 | 1.4 | 1.8 |
-| Minimum trust to get the code | 4 | 5 | 6 | 6 |
-| Chance the bot checks through another channel | 0 % | 15 % | 30 % | 60 % |
+| Chance that a suspicious target checks through another channel, at the end | 0 % | 15 % | 30 % | 60 % |
+| Minimum trust to get the code, short dialogue | 3 | 3 | 4 | 4 |
+| Normal dialogue | 4 | 5 | 6 | 6 |
+| Long dialogue | 6 | 7 | 8 | 8 |
+
+An all-natural chat always earns the minimum trust; an all-careless one never does. But not even a natural one is a guarantee: at expert level, with normal dialogue, it ends above 45 with Olivia, Oscar, Cheryl and Renata, who may still check through another channel.
 
 Red flags recorded (bits): new number, rush, authority, request for a code or password, emotional appeal, secrecy and out-of-character message.
 
-<p align="center"><img src="../../assets/docs/en-GB/se_invasor.png" alt="Social engineering, Invader side, choosing a disguise" width="800"></p>
-<p align="center"><em>Figure 9 — Social engineering, Invader side: choosing a disguise.</em></p>
+<p align="center"><img src="../../assets/docs/en-GB/se_invasor.png" alt="Social engineering, Invader side: the drawn target and the list of who is hardest to fool" width="800"></p>
+<p align="center"><em>Figure 9 — Social engineering, Invader side on Hard: the drawn target and, below, who is hardest to fool.</em></p>
 
 ### 5.5 Administrator side (bot versus bot)
 
@@ -505,7 +559,7 @@ The player doesn't play: they pick the victim's site (6 types), the language (9)
 | SQL injection | One reconnaissance and up to 4 attempts with the rules in `SqlSim.c`; each technique avoids defences already revealed |
 | DoS | 3 waves with the rules in `DosSim.c` and capacity multiplied by performance; from the second wave on the bot may aim at the most open vector. It gets through if average availability stays below 75 % |
 | Brute force | A stronger administrator password with the strong password policy; time estimated with Argon2id or SHA-256, depending on the purchase; 2FA blocks the login even when the password falls |
-| Social engineering | The victim's care level = 1 + training + confirming through another channel; the chat uses the Invader mode's texts and shows both phones |
+| Social engineering | The victim's care level = 1 + training + confirming through another channel; the chat uses the Invader mode's texts, with Marina as the target, and shows both phones |
 
 <p align="center"><img src="../../assets/docs/en-GB/adm_partida.png" alt="Administrator side: on the left the victim's Java code, on the right the invader's terminal with the attack blocked by 2FA" width="800"></p>
 <p align="center"><em>Figure 11 — The animated match: the victim codes, the invader attacks. Here the password fell, and 2FA blocked the login.</em></p>
@@ -530,16 +584,17 @@ The invader wins if at least one attack gets through. `GET /api/adm/catalogo` re
 
 | File | Lines | Responsibility |
 |---|---:|---|
-| `js/app.js` | 369 | Home menu, mode choice, settings, scoreboard screen, start-up, waiting for the server and error notices |
+| `js/app.js` | 381 | Home menu, mode choice, settings, scoreboard screen, start-up, waiting for the server and error notices |
 | `js/api.js` | 32 | API client: `api.get` and `api.post` (JSON), `ErroApi` class |
-| `js/ui.js` | 89 | DOM helpers: `el`, `svg`, `limpar`, `icone`, `Relogio` timer, `reduzMovimento` |
-| `js/i18n.js` | 114 | Loads languages, translates keys (`t`), formats numbers, powers and durations |
+| `js/ui.js` | 101 | DOM helpers: `el`, `svg`, `limpar`, `icone`, `grupoRadio`, `Relogio` timer, `reduzMovimento` |
+| `js/i18n.js` | 117 | Loads languages, translates keys (`t`), formats numbers, powers and durations |
 | `js/placar.js` | 94 | The player's scoreboard in `localStorage` |
+| `js/social-config.js` | 125 | Social engineering settings: the screen in Settings, what is stored and what goes in each match's request |
 | `js/modos/forca.js` | 377 | Brute force (Victim and Invader) |
 | `js/modos/sqli.js` | 231 | SQL injection |
 | `js/modos/dos.js` | 273 | DoS, including the SVG load chart |
-| `js/modos/social.js` | 352 | Social engineering, including the phone with chats |
-| `js/modos/admin.js` | 538 | Administrator side: the set-up screen and the match animation (editor, terminal, DoS chart and phones) |
+| `js/modos/social.js` | 455 | Social engineering: the phone with chats, and choosing or drawing the target |
+| `js/modos/admin.js` | 539 | Administrator side: the set-up screen and the match animation (editor, terminal, DoS chart and phones) |
 | `js/modos/admin-codigo.js` | 214 | Login-route code snippets in each of the 9 languages, shown in the victim's editor |
 
 ### 6.3 Interface start-up
@@ -591,6 +646,7 @@ Each mode exports `iniciar(ctx)`. The `ctx` object is built by `jogar()` in `app
 | `cracklab.dificuldade` | Difficulty id (0 to 3) |
 | `cracklab.idioma` | Language code (e.g. `en-GB`) |
 | `cracklab.usuario` | Player name |
+| `cracklab.social` | Social engineering settings: `contatos` (0 = automatic), `inteligencia` (-1 = automatic) and `dialogo` |
 
 `placar.resumo()` works out the Victim's and Invader's points, wins, losses, current streak and best streak. Administrator matches stay out of the tug of war; with a bet they count as a win or a loss, with no bet (`venceu: null`) they don't count. Old matches, saved before the Administrator side existed, go through `normalizar()` and still load. `placar.ultimas(30)` feeds the table on the scoreboard screen.
 
@@ -643,6 +699,7 @@ Each language is a flat JSON file (`key → text`) in `web/i18n/`. Text keys com
 | Missing key | Falls back to English (`en-US`) |
 | Lines from an earlier server | `t()` also understands the internal keys it sends: it works out the code and finds the text |
 | Placeholders | `{n}`, `{s}` and so on are filled in by `t(key, params)`; they must match `pt-BR` |
+| Agreement | `{g:atenta\|atento}` becomes the word that agrees with the Invader's target (feminine, then masculine). Only the texts on that side have it |
 | Numbers | `fmtNum` uses the language's `Intl.NumberFormat`; large powers appear as `6.6 × 10¹⁸` |
 
 ---
@@ -671,6 +728,8 @@ Each language is a flat JSON file (`key → text`) in `web/i18n/`. Text keys com
 | Container | `docker build` + `docker run -e PORT=10000` | Server starts and responds |
 | End to end on the internet | `GET https://cracklab-two.vercel.app/api/estado` | Response comes from Render (`x-render-origin-server: Render`) |
 | Matches on the live site, on 30/12/2026 | Playwright on `https://cracklab-two.vercel.app`: one match of each mode to the end, plus two of social engineering (as the Invader and in English) | 7 matches finished, with no console errors and no codes in place of the lines |
+| Social engineering with the settings, on 01/01/2027 | Playwright: 3 and 10 contacts, invalid stored values, restoring the defaults, choosing and drawing the target, leaving mid-draw, whole matches in the three dialogue lengths and the 16 languages at 390, 820 and 1240 px | No console errors, no cut-off text and no sideways scrolling |
+| Page and server from different versions, on 01/01/2027 | Playwright: the new interface with the previous server and the previous interface with the new server | Matches played to the end in both cases, with the earlier four contacts and target |
 | Local-mode protection | Request with `Host: evil.com` | `403` |
 | Administrator side in the browser | Playwright: animated match in pt-BR with a bet, Arabic with reduced motion, a 390 px screen, leaving mid-animation and an old scoreboard in `localStorage` | No console errors; nothing keeps running after leaving |
 
@@ -682,19 +741,19 @@ With the server built in `build/` (section 8):
 python3 -m unittest discover -s CrackLab/tests
 ```
 
-There are 54 tests. They start the server on a free port, in a temporary folder, and need no package besides Python 3. The C programs are compiled on the spot, with AddressSanitizer and UBSan when the compiler has both. Whatever the machine lacks (a C compiler, Node 22, Linux) is skipped, with the reason.
+There are 71 tests. They start the server on a free port, in a temporary folder, and need no package besides Python 3. The C programs are compiled on the spot, with AddressSanitizer and UBSan when the compiler has both. Whatever the machine lacks (a C compiler, Node 22, Linux) is skipped, with the reason.
 
 | File | What it checks |
 |---|---|
 | `test_unidades.py` | Runs the programs in `tests/c/`: UTF-8, JSON, random draws, hashing, SHA-256, password analysis, matches (slots, lock, whole games at the 4 levels) and HTTP (deadlines, partial sends, slots) |
-| `test_engsocial.py` | Replies for each option, impostor kept secret, line codes in every language |
+| `test_engsocial.py` | Replies for each option, impostor kept secret, line codes in every language, number of contacts, intelligence, dialogue, choosing and drawing the target |
 | `test_admin.py` | Administrator side: invalid set-up, winner, bet, chats, language, 2FA, catalogue |
 | `test_falhas.py` | Memory, threads, secure draws or descriptors that fail; slow clients |
 | `test_memoria.py` | Searches the server's memory for the password that was just typed |
 | `test_texto.py` | Escaped emojis, long names in several alphabets, invalid bytes |
 | `test_placar.py` | History file rotation without losing matches |
 | `test_porta.py` | Accepted and refused ports, `--porta` and `PORT` |
-| `test_interface.py` | Texts used by the screens, password tags, compatibility with an earlier server |
+| `test_interface.py` | Texts used by the screens, agreement with the target, settings stored in the browser, password tags, compatibility with an earlier server |
 
 The results of the latest audit, with load, memory and thread checkers and random inputs, are in the [audit report](Audit.md#6-tests).
 
@@ -709,7 +768,7 @@ The results of the latest audit, with load, memory and thread checkers and rando
 | Scoreboard in the browser | Clearing browser data wipes the scoreboard; there are no user accounts or global rankings |
 | No per-IP limit | There are limits on concurrent connections (64) and open matches (4,096), but not per person. Someone who opens 4,096 matches at once can still block new ones for up to 5 minutes |
 | Open source | Anyone reading the source can recompute the social engineering line codes, and the chat text itself gives hints. The codes take the answer off the network; they are not encryption |
-| Few contacts in social engineering | The Victim's phone always has the same four contacts, and the chats become repetitive after a few matches ([Udinocraft/CrackLab#10](https://github.com/Udinocraft/CrackLab/issues/10)) |
+| Scripted chats | Each contact and each disguise always has the same lines. There are 754 per language, but frequent players will end up recognising the text |
 | Common passwords | The list has 122 passwords, nearly all in the Latin alphabet |
 | No HTTPS of its own | On the internet, HTTPS comes from the hosting proxy |
 | macOS | Not tested yet; the tests only ran on Linux |

@@ -263,7 +263,7 @@ static int social_atacar(AdPartida *p, AdSocial *saida) {
     if (nivel > DIF_ULTRA_HARD) nivel = DIF_ULTRA_HARD;
     saida->persona = aleatorio_int(SE_P_TOTAL);
     saida->nivel = nivel;
-    se_invasor_iniciar(&s, (Dificuldade)nivel, saida->persona);
+    se_invasor_iniciar(&s, (Dificuldade)nivel, saida->persona, SE_A_MARINA, SE_DIALOGO_NORMAL);
     saida->qtd = 0;
     while (!s.fim && saida->qtd < AD_SOCIAL_PASSOS) {
         double r = aleatorio_real();

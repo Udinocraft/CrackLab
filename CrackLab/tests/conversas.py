@@ -11,7 +11,7 @@ Para traduzir ou revisar as falas, liste-as com a chave ao lado:
 """
 import sys
 
-CONTATOS = ("mae", "irmao", "amiga", "suporte")
+CONTATOS = ("mae", "irmao", "amiga", "suporte", "pai", "socia", "cliente", "contador", "banco", "entrega")
 PERSONAS = ("primo", "suporte", "colega")
 
 
@@ -35,15 +35,16 @@ def chaves_internas():
             for i, respostas in enumerate(opcoes):
                 yield f"{base}.op{i}"
                 yield from (f"{base}.op{i}.{r}" for r in respostas if r)
-        for base in (f"se.v.gen.{c}.0", f"se.v.gen.{c}.0.u", f"se.v.gen.{c}.1"):   # .u = pista falsa do Ultra Hard
+        # .u = pista falsa dos bots experientes; papo = conversa fiada, igual para o impostor e o verdadeiro
+        for base in (f"se.v.gen.{c}.0", f"se.v.gen.{c}.0.u", f"se.v.gen.{c}.1", f"se.v.papo.{c}.0", f"se.v.papo.{c}.1"):
             yield base
             for i in range(3):
                 yield from (f"{base}.op{i}", f"{base}.op{i}.r")
     for p in PERSONAS:
-        for passo in range(4):
+        for passo in ("0", "1", "p0", "2", "p1", "3"):   # p0 e p1 = conversa fiada (muito dialogo)
             for i in range(3):
                 yield f"se.i.{p}.{passo}.op{i}"
-                if passo < 3:   # depois do ultimo pedido vem o desfecho (se.i.fim.*)
+                if passo != "3":   # depois do ultimo pedido vem o desfecho (se.i.fim.*)
                     yield from (f"se.i.{p}.{passo}.op{i}.calma", f"se.i.{p}.{passo}.op{i}.desconfia")
 
 
